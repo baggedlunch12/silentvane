@@ -1,15 +1,15 @@
-// Panel that carries a KrakenSDR and a Raspberry Pi 5 in an Argon NEO 5 case, and a tray for a USB
-// power bank, on the MOLLE webbing inside a ruck. The backs are flat: nothing is mounted on them.
+// Panel that carries a KrakenSDR and a Raspberry Pi 5 in an Argon NEO 5 case on the MOLLE webbing
+// inside a ruck. Its back is flat: nothing is mounted there.
 //
 // Panel: the KrakenSDR on the left, sockets up and down; the Pi at the lower right, USB up, power
 //   to the right; above it, room for plugs.
 // Guard: stands on four posts and keeps cloth and kit off the electronics. Its 40 mm fan, above
 //   the Pi, blows warm air out of the top. Use a 5 V fan with a USB plug: the case covers the
 //   Pi's pins.
-// Tray: the power bank. It hangs below the panel, or anywhere else there is webbing.
-// Panel and tray have slots for three 25 mm MOLLE straps, two webbing columns (76.2 mm) apart.
+// The USB power bank rides loose, at the bottom of the ruck or in a side pouch.
+// Slots at the top and bottom take three 25 mm MOLLE straps, two webbing columns (76.2 mm) apart.
 //
-// part = "plate", "guard" or "tray": laid out for printing, no supports, on a 220 x 220 mm bed.
+// part = "plate" or "guard": laid out for printing, no supports, on a 220 x 220 mm bed.
 // part = "view": everything as it goes together; "open": the same without the guard. Not for
 //   printing.
 //
@@ -24,7 +24,6 @@ k_w = 112.3;          // KrakenSDR: width, length (up the panel), height
 k_l = 177;
 k_h = 25.9;
 k_holes = [];         // its bottom M3 holes as [x, y] from its lower left corner, once measured
-bank = [162, 57, 50]; // power bank: Anker Prime 27,650 mAh; the 737 (24,000 mAh) is 156 x 55 x 50
 
 w = 216;              // panel
 h = 215;
@@ -51,14 +50,7 @@ k_strap_y = [46, 136];       // lower ends of the KrakenSDR strap slots
 n_strap_y = 76;              // and of the Argon strap slots
 molle_x = [for (i = [-1 : 1]) w / 2 + i * 76.2];         // centres of the MOLLE strap slots
 
-// The tray: bank straps sit between the MOLLE straps, so the slots share two rows
-tray_h = bank[1] + 2 * clear + 21;
-bank_x = 8;
-bank_y = (tray_h - bank[1]) / 2;
-bank_strap_x = [for (i = [-0.5, 0.5]) w / 2 + i * 76.2];
-tray_y = -25 - tray_h;                                   // where the views hang it
-
-module outline(r = 8, h = h) { offset(r) translate([r, r]) square([w - 2 * r, h - 2 * r]); }
+module outline(r = 8) { offset(r) translate([r, r]) square([w - 2 * r, h - 2 * r]); }
 module hslot(x, y) { translate([x, y]) square([strap, slot]); }
 module vslot(x, y) { translate([x, y]) square([slot, strap]); }
 
@@ -106,26 +98,6 @@ module plate() {
         }
         for (p = k_holes) translate([kx + p[0], ky + p[1], -1]) cylinder(d = 3.4, h = 30);
         for (p = n_holes) translate([nx + p[0], ny + p[1], -1]) cylinder(d = 3.4, h = 30);
-    }
-}
-
-module tray() {
-    difference() {
-        union() {
-            linear_extrude(t) outline(h = tray_h);
-            linear_extrude(t + 5) difference() { outline(h = tray_h); offset(-3) outline(h = tray_h); }
-            // corner stops: the ends stay open for the plugs
-            for (sx = [0, 1], sy = [0, 1])
-                translate([bank_x + (sx ? bank[0] + clear : -clear), bank_y + (sy ? bank[1] + clear : -clear), t - 1])
-                    mirror([sx, 0]) mirror([0, sy]) translate([-3, -3]) {
-                        cube([3, 11, 16]);
-                        cube([14, 3, 16]);
-                    }
-        }
-        translate([0, 0, -1]) linear_extrude(t + 2) {
-            for (x = concat(molle_x, bank_strap_x), y = [4.5, tray_h - 4.5 - slot]) hslot(x - strap / 2, y);
-            for (i = [0 : 7]) translate([20 + i * 18, bank_y + 8]) offset(3) offset(-3) square([8, bank[1] - 16]);
-        }
     }
 }
 
@@ -185,19 +157,14 @@ module straps() c("#d9772b") {
         cube([k_w + 11, 25, lift + k_h + 4]); translate([1.8, -1, -1]) cube([k_w + 7.4, 27, lift + k_h + 3.2]); }
     translate([nx - 3.8, n_strap_y + 1, t - 1]) difference() {
         cube([n_w + 7.6, 25, lift + n_h + 3]); translate([1.8, -1, -1]) cube([n_w + 4, 27, lift + n_h + 2.2]); }
-    for (x = bank_strap_x) translate([x - 12.5, tray_y + 5, t - 5.5]) difference() {
-        cube([25, tray_h - 10, bank[2] + 7.5]);
-        translate([-1, 1.8, 1.8]) cube([27, tray_h - 13.6, bank[2] + 3.8]); }
 }
-module battery() c("#39506b") translate([bank_x, tray_y + bank_y, t + 0.02]) cube(bank);
 module fan() c("#1b1b1b") translate([fan_x, h - 3.02, t + 24]) rotate([90, 0, 0]) difference() {
     translate([-20, -20, 0]) cube([40, 40, 10]); translate([0, 0, -1]) cylinder(d = 37, h = 12); }
-module kit() { kraken(); neo5(); straps(); battery(); fan(); }
+module kit() { kraken(); neo5(); straps(); fan(); }
 
 if (part == "plate") plate();
 else if (part == "guard") translate([0, h, gap + guard_t]) rotate([180, 0, 0]) guard();
-else if (part == "tray") tray();
 else if (part == "clash") intersection() {          // must come out empty
-    union() { plate(); translate([0, 0, t]) guard(); translate([0, tray_y, 0]) tray(); }
-    union() { kraken(); neo5(); battery(); fan(); } }
-else { c("#8a8f6a") { plate(); translate([0, tray_y, 0]) tray(); } kit(); if (part != "open") c("#b9bd9c") translate([0, 0, t]) guard(); }
+    union() { plate(); translate([0, 0, t]) guard(); }
+    union() { kraken(); neo5(); fan(); } }
+else { c("#8a8f6a") plate(); kit(); if (part != "open") c("#b9bd9c") translate([0, 0, t]) guard(); }

@@ -230,14 +230,15 @@ matched to packets by time.
 `hardware/ruck_panel.scad` (and its STL files) is a 3D-printable panel for MOLLE webbing inside a ruck.
 It is a design so far: nobody has printed it or tried its cooling yet.
 
-- The **plate** holds the KrakenSDR and a Pi 5 in an Argon NEO 5 case, the **guard** covers them and
-  carries a 40 mm USB fan, and the **tray** holds a USB power bank. All print without supports on a
-  220 × 220 mm bed; use PETG or ASA. Plate and tray together are about 320 mm tall, 216 mm wide.
-- Measure your cases and power bank first and set their sizes at the top of the file: the sizes in it
-  come from sellers, who disagree.
+- The **plate** holds the KrakenSDR and a Pi 5 in an Argon NEO 5 case, and the **guard** covers them
+  and carries a 40 mm USB fan. Both print without supports on a 220 × 220 mm bed; use PETG or ASA.
+  Together they are 216 × 215 mm and 54 mm deep.
+- Measure your cases first and set their sizes at the top of the file: the sizes in it come from
+  sellers, who disagree.
 - Also needed: four M4 countersunk bolts (12 mm) and heat-set inserts, four M3 bolts and nuts for the
   fan, and 25 mm strap.
-- The power bank must give 5 V at 3 A on two USB-C ports at once. Expect about 18–20 W, so 3.5–4
+- The power bank goes at the bottom of the ruck or in a side pouch. It must give 5 V at 3 A on two
+  USB-C ports at once; keep its cables short and thick, so the voltage holds up. Expect about 18–20 W, so 3.5–4
   hours from 24,000 mAh (an estimate, not measured).
 
 ## Files
