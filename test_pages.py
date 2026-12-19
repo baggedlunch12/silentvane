@@ -40,6 +40,17 @@ class Pages(unittest.TestCase):
         self.assertEqual((none, sent, quiet, hidden), (0, ["/api/clock"] * 2, True, False))
         self.assertIn("off by about 15 min", text)
 
+    def test_keeps_feeding_atak(self):
+        """Both pages tell the app whether to go on while ATAK is in front, and with the compass or not."""
+        for page in ("web.html", "df.html"):
+            line = re.search(r"if \(window\.LoraApp && LoraApp\.background\).*?;", (HERE / page).read_text()).group()
+            js = """const told = []; const window = { LoraApp: { background: (...a) => told.push(a) } }, LoraApp = window.LoraApp;
+                const kept = {}, localStorage = { getItem: k => kept[k] ?? null };
+                for (const [atak, compass] of [[true, null], [true, "1"], [false, "1"]]) { const s = { atak }; kept.compass = compass; """ + line + """ }
+                console.log(JSON.stringify(told));"""
+            got = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+            self.assertEqual(json.loads(got.stdout or got.stderr), [[True, False], [True, True], [False, True]])
+
     def run_df(self, *args, **server):
         """What Planchette shows before, during and after a pretend hunt."""
         with tempfile.TemporaryDirectory() as root:

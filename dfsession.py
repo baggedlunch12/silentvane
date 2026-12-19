@@ -31,6 +31,7 @@ class DfSession:
         self.array = array                         # {"shape", "size"} for a KrakenSDR array, else None
         self.target = self.armed = self.manual = self.message = None
         self.headings = deque(maxlen=1200)         # (time, true degrees), when a compass reports them
+        self.phone = None                          # (when, (lat, lon), turns with the array) from the phone app
         self.reset_live()
         self.spot = 1 + max((r["n"] or 0 for r in self.rows("SELECT max(spot) n FROM df_samples")), default=0)
 
@@ -123,9 +124,21 @@ class DfSession:
             self.armed, self.message = {"direction": direction % 360, "t": time.time()}, None
 
     def position(self):
+        """(lat, lon), or None if unknown. A phone whose compass turns with the array is carried with it, so it
+        knows best, also after walking on; then what was set by hand, a GPS on this computer, or any phone."""
+        phone = self.phone if self.phone and time.monotonic() - self.phone[0] < 30 else None
+        if phone and phone[2]:
+            return phone[1]
         if self.manual:
             return self.manual
-        return self.gps.now() if self.gps else None
+        if self.gps and (here := self.gps.now()):
+            return here
+        return phone[1] if phone else None
+
+    def lent(self, at, mounted):
+        """Where a phone with the app is. Others on the network do not replace the one on the array."""
+        if mounted or not (self.phone and self.phone[2] and time.monotonic() - self.phone[0] < 30):
+            self.phone = time.monotonic(), at, mounted
 
     def new_spot(self, manual=None):
         with self.lock:
@@ -214,9 +227,13 @@ class DfSession:
                     "position": self.position(), "manual": bool(self.manual),
                     "gps": self.gps.summary() if self.gps else None}
 
-    def map(self):
+    def saved(self):
+        """The bearings saved for this signal, and where they say it is."""
         bearings = self.rows("SELECT * FROM bearings WHERE target=? ORDER BY t", (self.key,))
-        placed = [b for b in bearings if b["lat"] is not None]
+        return bearings, locate([(b["lat"], b["lon"], b["bearing"], b["spread"]) for b in bearings if b["lat"] is not None])
+
+    def map(self):
+        bearings, location = self.saved()
         heard = []
         if self.target:
             f, bw = self.target["freq"] * 1e6, self.target["bw"] * 1e3
@@ -231,7 +248,7 @@ class DfSession:
                     if at := track.at(t):
                         heard.append({"lat": at[0], "lon": at[1], "strength": round(p["strength"], 1)})
         return {"bearings": bearings, "heard": heard, "position": self.position(),
-                "location": locate([(b["lat"], b["lon"], b["bearing"], b["spread"]) for b in placed])}
+                "location": location}
 
 
 def demo_look(array, rel, freq):

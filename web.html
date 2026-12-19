@@ -133,6 +133,8 @@ a.link { color: var(--s1); }
       <button class="primary" id="go">Start</button>
     </form>
     <p class="note" id="message" role="alert"></p>
+    <label class="c" style="margin-top:12px"><input type="checkbox" id="atak"> Show in ATAK</label>
+    <p class="note" id="atakNote" hidden>Nodes that report a position, and bearings from Planchette, appear on the map of every ATAK on this network, without a plugin.</p>
     <details style="margin-top:12px"><summary>Activity log</summary><pre id="log">Nothing yet.</pre></details>
   </section>
 
@@ -257,6 +259,9 @@ async function loadStatus() {
       $("clockOff").hidden = false;
     });
   }
+  $("atak").checked = s.atak; $("atakNote").hidden = !s.atak;
+  // In the Android app: keep lending the phone's GPS and compass while ATAK is in front.
+  if (window.LoraApp && LoraApp.background) LoraApp.background(s.atak, localStorage.getItem("compass") === "1");
   $("contentsOff").textContent = s.contents === false ? "Reading contents is turned off in data/keys.json: only headers are shown." : "";
   const item = (cls, text) => el("span", {}, el("i", { className: "dot " + cls }), text);
   const hot = s.temp_c >= 80;
@@ -539,6 +544,10 @@ $("controls").onsubmit = async e => {
     }
   } catch (err) { $("message").textContent = err.message; }
   $("go").disabled = false; loadStatus();
+};
+$("atak").onchange = async e => {
+  try { await api("/api/atak", { on: e.target.checked }); } catch (err) { $("message").textContent = err.message; }
+  loadStatus();
 };
 $("hours").onchange = loadData; $("network").onchange = render; $("routine").onchange = render; $("group").onchange = () => { groupChosen = true; render(); };
 let w = innerWidth; addEventListener("resize", () => { if (innerWidth !== w) { w = innerWidth; if (data) render(); drawSpectrum(); } });

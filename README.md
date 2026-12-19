@@ -184,6 +184,27 @@ Pi. `silentvane field off` undoes it all. The Pi's Wi-Fi can be seen by anyone n
 only listens. Without internet, links to OpenStreetMap do not open; Planchette's own map needs none.
 Shut the Pi down with its power button before cutting the power, to protect the card.
 
+## ATAK
+
+SilentVane can draw on the map of ATAK, with no plugin to install. Tick **Show in ATAK** on the Overview tab, and
+every phone on the same network with ATAK open shows:
+
+- **nodes that report a position**, with their name, when they were last heard, and how far off the position may be
+  (Meshtastic rounds it unless its owner chose otherwise);
+- **the line of bearing** to the signal Planchette follows, and the bearings you saved. How far to go along a line
+  is not known: they are all drawn 5 km long;
+- **where saved bearings cross**, with a circle the transmitter is probably in.
+
+A line needs two things besides a bearing: where you are, and which way the antennas face. The Android app gives both:
+on the Planchette tab switch on "Phone compass", then open ATAK. The app goes on in the background, with a notification
+to stop it, as long as "Show in ATAK" is ticked.
+
+In field mode, have the phones join the SilentVane Wi-Fi. They have no internet there, so download the map of the
+area in ATAK first. If nothing appears, check in ATAK that Settings, Network Connections, Manage Inputs has the default
+`0.0.0.0:4242:udp` and `239.2.3.1:6969:udp` switched on. Everyone on the network can see what is sent, so use it only
+on a network you trust. `cot.py` writes the messages, in Cursor on Target, the format WinTAK and iTAK read too. They follow
+the examples published with ATAK's source.
+
 ## Web page
 
     ./web.py --demo   # try it with simulated signals
@@ -201,7 +222,8 @@ the bottom. "Add to Home screen" (or Chrome's "Install") opens it like an app.
 [Download silentvane.apk](https://github.com/baggedlunch12/silentvane/releases/download/android/silentvane.apk) on the
 phone and open it (allow installing from the browser when asked). The app finds the receiver on
 the Wi-Fi network the phone is on (or you type its address), shows its pages full screen, keeps the screen on,
-and lends the phone's GPS and compass to direction finding, so the receiver needs neither.
+and lends the phone's GPS and compass to direction finding, so the receiver needs neither
+(also while [ATAK](#atak) is in front, if you ask for that).
 The radio stays on the Pi or Gateworks board: Android cannot drive a KrakenSDR or a B205mini.
 GitHub builds the APK (`.github/workflows/android.yml`) whenever `android/` changes.
 
@@ -295,7 +317,7 @@ nobody has printed them or tried their cooling yet.
 
 `install.sh` installs and updates SilentVane, `silentvane` starts and stops it, `field.sh` is field mode, `monitor.py` runs the B205mini, `kraken.py` the KrakenSDR and RTL-SDR, `sdr.py` the HackRF, `doa.py` turns five channels into a bearing, `lora_dsp.py` and `kernel.c` find LoRa with known settings, `bursts.py` finds any burst and LoRa
 with unknown settings, `web.py`, `web.html` and `df.html` are the web pages,
-`decode.py` turns LoRa symbols into bytes, `protocols.py` reads Meshtastic, MeshCore and LoRaWAN, `nodes.py` lists the nodes heard, `df.py` and `dfsession.py` do the direction finding, `gps.py` reads the GPS, and `synth.py` makes test signals. `android/` is the Android app, `static/` the app manifest and icons, and `hardware/` the 3D-printable antenna base and ruck panels.
+`decode.py` turns LoRa symbols into bytes, `protocols.py` reads Meshtastic, MeshCore and LoRaWAN, `nodes.py` lists the nodes heard, `df.py` and `dfsession.py` do the direction finding, `cot.py` feeds ATAK, `gps.py` reads the GPS, and `synth.py` makes test signals. `android/` is the Android app, `static/` the app manifest and icons, and `hardware/` the 3D-printable antenna base and ruck panels.
 
 ## License
 

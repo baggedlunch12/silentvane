@@ -164,6 +164,7 @@ async function poll() {
   let s; try { s = await api(`/api/df?heading=${state && state.array ? facing() : trueDir()}`); } catch { fail("Can't reach the Pi."); return; }
   if ($("error").textContent === "Can't reach the Pi.") fail();
   state = s;
+  if (window.LoraApp && LoraApp.background) LoraApp.background(s.atak, localStorage.getItem("compass") === "1");     // for ATAK in front
   $("demo").hidden = !s.demo;
   $("hot").hidden = !(s.temp_c >= 80);
   $("hot").textContent = `The Pi is at ${Math.round(s.temp_c)} °C and will slow down to cool off, which can cost packets and bearings. Give it more air or let it cool.`;

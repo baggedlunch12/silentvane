@@ -31,6 +31,7 @@ from urllib.parse import parse_qs, urlparse
 import numpy as np
 import protocols
 from scipy.fft import fft
+from cot import Feed
 from df import MAX_KHZ
 from dfsession import DemoWorld, DfSession
 from gps import Gps
@@ -400,6 +401,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.allowed():
             return self.reply({"error": "unknown host name"}, 403)
         url, app = urlparse(self.path), self.server
+        app.atak.met(self.client_address[0])
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
         try:
             if url.path == "/":
@@ -412,7 +414,7 @@ class Handler(BaseHTTPRequestHandler):
                 heading = number(q, "heading", -720, 720) if q.get("heading") else None
                 return self.reply({**app.session.state(heading), "running": app.following(), "busy": app.collector.running(),
                                    "demo": app.demo, "log": list(app.collector.log)[-5:],
-                                   "gain_max": limits(app.collector.radio)[2], "temp_c": temperature()})
+                                   "gain_max": limits(app.collector.radio)[2], "temp_c": temperature(), "atak": app.atak.on})
             if url.path == "/api/nodes":
                 import nodes
                 return self.reply({"nodes": nodes.table(app.collector.data / "detections.db")})
@@ -424,7 +426,7 @@ class Handler(BaseHTTPRequestHandler):
                     "running": running, "mode": c.mode if running else None, "since": c.since if running else None,
                     "log": list(c.log)[-60:], "radio": radio_present(app.collector.radio),
                     "radio_name": RADIO_NAMES[app.collector.radio], "gain_max": limits(app.collector.radio)[2],
-                    "demo": app.demo, "now": time.time() * 1000, "clock_ok": app.clock_ok(), "temp_c": temperature(), "contents": protocols.Keys(app.collector.data / "keys.json").contents,
+                    "demo": app.demo, "now": time.time() * 1000, "clock_ok": app.clock_ok(), "atak": app.atak.on, "temp_c": temperature(), "contents": protocols.Keys(app.collector.data / "keys.json").contents,
                     "free_gb": shutil.disk_usage(app.data.root).free / 1e9, "labels": LABELS,
                     "bands": {k: v["freq"] for k, v in BANDS.items()}, "ranges": RANGES})
             if url.path == "/api/spectrum":
@@ -489,6 +491,17 @@ class Handler(BaseHTTPRequestHandler):
                 app.session.new_spot(here or None)
             elif self.path == "/api/df/heading":       # a compass that turns with the array
                 app.session.turned(number(req, "heading", -720, 720))
+            elif self.path == "/api/phone":            # the Android app, also while another app is in front
+                app.atak.met(self.client_address[0])
+                if "heading" in req:
+                    app.session.turned(number(req, "heading", -720, 720))
+                if "lat" in req:
+                    app.session.lent((number(req, "lat", -90, 90), number(req, "lon", -180, 180)), "heading" in req)
+                return self.reply({"atak": app.atak.on})
+            elif self.path == "/api/atak":
+                if not isinstance(req["on"], bool):
+                    raise ValueError("on must be true or false")
+                app.atak.switch(req["on"])
             elif self.path == "/api/df/only":
                 node = req.get("node")
                 if node is not None and (not isinstance(node, str) or len(node) > 40):
@@ -531,6 +544,16 @@ class Server(ThreadingHTTPServer):
         if not demo:
             self.before, self.base = self.data.last(), clock_base()
             threading.Thread(target=self.watch, daemon=True).start()
+        self.atak = Feed(data, self.session, self.following, demo)
+        threading.Thread(target=self.feed, daemon=True).start()
+
+    def feed(self):
+        """What ATAK shows, kept up to date."""
+        while not self.stopping.wait(1):
+            try:
+                self.atak.tick()
+            except Exception as e:              # a locked database must not end this
+                print(f"atak: {e!r}", flush=True)
 
     def watch(self):
         """Keep collecting, if asked to, and notice when the clock is set."""
@@ -571,6 +594,7 @@ class Server(ThreadingHTTPServer):
 
     def close(self):
         self.stopping.set()
+        self.atak.close()
         self.collector.wanted = None
         self.collector.stop()
         (self.world.stop if self.world else self.session.gps.stopping.set)()

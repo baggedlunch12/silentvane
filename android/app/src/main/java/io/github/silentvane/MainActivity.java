@@ -8,10 +8,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
-import android.hardware.GeomagneticField;
-import android.hardware.Sensor;
-import android.hardware.SensorEvent;
-import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.location.Location;
 import android.location.LocationListener;
@@ -21,6 +17,7 @@ import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -77,27 +74,10 @@ public class MainActivity extends Activity {
     final Handler main = new Handler(Looper.getMainLooper());
     final AtomicReference<Location> fix = new AtomicReference<>();
     LocationManager locations;
+    boolean askedToNotify;
     final LocationListener listener = location -> fix.set(location);
     SensorManager sensors;
-    volatile double magnetic = Double.NaN;      // degrees clockwise from magnetic north
-    volatile long turnedAt;
-    final SensorEventListener compass = new SensorEventListener() {
-        final float[] r = new float[9];
-
-        @Override
-        public void onSensorChanged(SensorEvent e) {
-            SensorManager.getRotationMatrixFromVector(r, e.values);
-            // Lying flat: where the top edge points. Upright, as on a chest mount: where the back faces.
-            boolean flat = Math.abs(r[8]) > 0.7;
-            double east = flat ? r[1] : -r[2], north = flat ? r[4] : -r[5];
-            magnetic = (Math.toDegrees(Math.atan2(east, north)) + 360) % 360;
-            turnedAt = System.currentTimeMillis();
-        }
-
-        @Override
-        public void onAccuracyChanged(Sensor sensor, int accuracy) {
-        }
-    };
+    final Compass compass = new Compass();
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -129,8 +109,8 @@ public class MainActivity extends Activity {
         setup.addView(title);
 
         TextView help = new TextView(this);
-        help.setText("Start it on the Pi or Gateworks board with ./web.py --lan, on the same Wi-Fi network as this phone. "
-                + "The receiver prints its address, for example http://192.168.1.20:9393");
+        help.setText("Start SilentVane on the Pi, on the same Wi-Fi network as this phone. It prints its address, for "
+                + "example http://192.168.1.20:9393. In field mode, join the Wi-Fi it makes, called SilentVane.");
         help.setPadding(0, dp(8), 0, dp(16));
         setup.addView(help);
 
@@ -218,6 +198,7 @@ public class MainActivity extends Activity {
     }
 
     void showWeb(String url) {
+        if (!url.equals(receiver) && PhoneService.running) lend(false, false);     // it was sending to the other one
         receiver = url;
         backButton.setVisibility(View.GONE);
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("url", url).apply();
@@ -258,7 +239,7 @@ public class MainActivity extends Activity {
                     showSetup("No receiver at " + url + ". Looking on this Wi-Fi network…");
                     search();
                 } else {
-                    showSetup("No receiver answered at " + url + ". Check it is running with --lan.");
+                    showSetup("No receiver answered at " + url + ". Is SilentVane running, and is this phone on its network?");
                 }
             });
         }).start();
@@ -317,7 +298,7 @@ public class MainActivity extends Activity {
                     address.setText(found);
                     showWeb(found);
                 } else {
-                    showSetup("No receiver found on this network. Start it with ./web.py --lan, or type its address.");
+                    showSetup("No receiver found on this network. Start SilentVane on the Pi, or type its address.");
                 }
             });
         }).start();
@@ -402,14 +383,16 @@ public class MainActivity extends Activity {
         /** Which way the phone faces; true north once it has a position, magnetic before that. */
         @JavascriptInterface
         public String heading() {
-            double h = magnetic;
-            if (Double.isNaN(h) || System.currentTimeMillis() - turnedAt > 2000) return "{}";
             Location l = fix.get();
-            if (l != null) {
-                h += new GeomagneticField((float) l.getLatitude(), (float) l.getLongitude(),
-                        (float) l.getAltitude(), System.currentTimeMillis()).getDeclination();
-            }
-            return String.format(java.util.Locale.ROOT, "{\"heading\":%.1f,\"true_north\":%b}", (h + 360) % 360, l != null);
+            double h = compass.heading(l);
+            if (Double.isNaN(h)) return "{}";
+            return String.format(java.util.Locale.ROOT, "{\"heading\":%.1f,\"true_north\":%b}", h, l != null);
+        }
+
+        /** Keep lending the GPS, and the compass if wanted, while another app such as ATAK is in front. */
+        @JavascriptInterface
+        public void background(boolean on, boolean withCompass) {
+            main.post(() -> lend(on, withCompass));
         }
 
         @JavascriptInterface
@@ -419,6 +402,24 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return "";
             }
+        }
+    }
+
+    void lend(boolean on, boolean withCompass) {
+        if (!on) {
+            if (PhoneService.running) stopService(new Intent(this, PhoneService.class));
+            return;
+        }
+        if (PhoneService.running && PhoneService.withCompass == withCompass || receiver == null) return;
+        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return;
+        if (Build.VERSION.SDK_INT >= 33 && !askedToNotify
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            askedToNotify = true;           // refused, it still works, but without a notification to stop it from
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2);
+        }
+        try {
+            startForegroundService(new Intent(this, PhoneService.class).putExtra("url", receiver).putExtra("compass", withCompass));
+        } catch (RuntimeException ignored) {    // this window was just left: the page asks again when it is back
         }
     }
 
@@ -470,8 +471,7 @@ public class MainActivity extends Activity {
         super.onResume();
         web.onResume();
         sensors = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
-        Sensor rotation = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-        if (rotation != null) sensors.registerListener(compass, rotation, SensorManager.SENSOR_DELAY_UI);
+        compass.start(sensors, main);
         if (receiver != null && web.getParent() != null) startLocation();
     }
 
