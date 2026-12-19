@@ -17,7 +17,11 @@ Object.assign(globalThis, {
   document: { getElementById: id => ids[id] || null, createElement: t => new Node(t), createElementNS: (_, t) => new Node(t), querySelectorAll: () => [], body, hidden: false, activeElement: null },
   window: globalThis, location: { search: "" }, confirm: () => true, Option: function (t, v) { const n = new Node("option"); n.textContent = t; n.value = v; return n; },
   localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } } });
-const real = fetch; globalThis.fetch = (p, o) => real(base + p, o);
+const real = fetch; let blind = false;         // blind: as if no compass reported
+globalThis.fetch = async (p, o) => {
+  const r = await real(base + p, o); if (!blind || !p.startsWith("/api/df?")) return r;
+  const s = await r.json(); s.heading = null; if (s.lob) delete s.lob.heading; return new Response(JSON.stringify(s), { headers: { "Content-Type": "application/json" } });
+};
 if (app) globalThis.LoraApp = { heading: () => `{"heading":${app},"true_north":true}`, position: () => "{}" };
 const bad = e => { console.error(e); process.exit(1); };
 process.on("unhandledRejection", bad); process.on("uncaughtException", bad);
@@ -31,6 +35,11 @@ const seen = () => ({ turn: ids.turnTo.textContent, note: ids.lobNote.textConten
   ids.freq.value = "906.875"; ids.bw.value = "250"; ids.sf.value = "11"; await submit();
   await wait(5000); out.running = seen();
   await ids.save.onclick(); await wait(800); out.saved = { rows: ids.bearings.kids.length, map: ids.map.kids.length };
+  if (ids.lobCard.hidden === false) {
+    const atak = () => [ids.atak.checked, ids.atakNote.hidden ? "" : ids.atakNote.textContent];
+    out.atak = [atak()]; await ids.atak.onchange({ target: { checked: true } }); await wait(700); out.atak.push(atak());
+    blind = true; ids.facing.value = "90"; await ids.facing.onchange(); await wait(700); out.atak.push(atak()); blind = false;
+  }
   await submit(); await wait(800); out.stopped = seen();
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(bad);

@@ -24,11 +24,11 @@ import nodes
 EVERYONE, DIRECT = ("239.2.3.1", 6969), 4242
 AGAIN_S = 15            # everything is repeated this often, for those who join later
 NODE_H = 2              # nodes heard within this many hours
-LOB_S = 120             # a line of bearing this old is taken off the map
+LOB_S = 600             # a line of bearing this old is taken off the map; many nodes are heard every few minutes
 LINE_M = 5000
 UNKNOWN = "9999999.0"
 NAME = ("contact", {})  # where the name and remarks go among the details: ATAK's schemas fix the order
-RED, ORANGE, SHADE = -65536, -23296, 0x40FF0000
+RED, ORANGE, YELLOW, SHADE = -65536, -23296, -256, 0x40FF0000
 
 
 def zulu(when):
@@ -175,23 +175,29 @@ class Feed:
         return out
 
     def lob(self):
-        """The line of bearing now, if its true direction and our position are known."""
-        s = self.session
+        """The line of bearing now, from where it was taken. Red with a compass; without one, yellow and labelled
+        with the direction it assumes the antennas face, as set on the page (north if not)."""
+        s, colour, given = self.session, RED, ""
         at = s.position() if self.following() else None
         if not at:
             return None
         if s.array:
             b = s.lob()
-            if not b or "heading" not in b or time.time() - b["t"] > LOB_S:
+            if not b or time.time() - b["t"] > LOB_S:
                 return None
-            true, who = (b["bearing"] + b["heading"]) % 360, b.get("node")
+            at, facing, who = b.get("at") or at, b.get("heading"), b.get("node")
             say = f"Heard {clock(datetime.fromtimestamp(b['t'], timezone.utc))}" + (f" from {who}." if who else ".")
+            if facing is None:
+                facing, colour = s.facing or 0, YELLOW
+                given = f", if facing {facing:03.0f}°"
+                say += f" No compass: right only if the antennas face {facing:03.0f}° true."
+            true = (b["bearing"] + facing) % 360
         else:
             fit = s.estimate()
             if "bearing" not in fit:
                 return None
             true, say = fit["bearing"], f"Measured by turning the antenna, give or take {fit['spread']:.0f}°."
-        return {**line(at, true, RED), "name": f"LOB {true:03.0f}° {self.label()}", "remarks": say + " The distance is not known.",
+        return {**line(at, true, colour), "name": f"LOB {true:03.0f}° {self.label()}{given}", "remarks": say + " The distance is not known.",
                 "stale_s": LOB_S}
 
     def tick(self):

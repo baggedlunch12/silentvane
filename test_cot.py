@@ -107,7 +107,7 @@ class Cot(unittest.TestCase):
         self.assertEqual(self.tick(), {})                                        # nothing new: not sent again yet
         self.follow(bearing=90.0)
         self.assertEqual(value(self.tick()[uid], "bearing"), "80.0")
-        self.follow(t=time.time() - 500)                                         # too old: taken off, three times
+        self.follow(t=time.time() - 700)                                         # too old: taken off, three times
         for _ in range(3):
             got = self.tick()[uid + "-gone"]
             self.assertEqual((got.get("type"), got.find("detail/link").get("uid"), got.find("detail/link").get("type")), ("t-x-d-d", uid, "u-rb-a"))
@@ -115,6 +115,30 @@ class Cot(unittest.TestCase):
         self.assertEqual(self.tick(), {})
         self.follow(quality=1.0)                                                 # unclear: not shown
         self.assertEqual(self.tick(), {})
+
+    def test_line_without_a_compass(self):
+        self.feed.on, uid = True, f"silentvane-{self.feed.id}-lob"
+        self.session.manual = (40.1, -75.2)
+        self.server.following = self.feed.following = lambda: True
+        self.session.begin(906.875, 250, 11, 40)
+        report = {"t": time.time(), "level": 0, "peak": 0, "clipped": False, "gain": 40, "packets": [], "doa": None,
+                  "bearings": [{"t": time.time(), "bearing": 30.0, "quality": 9.0}]}
+        self.session.event(report)
+        e = self.tick()[uid]
+        self.assertEqual((value(e, "bearing"), value(e, "color")), ("30.0", str(cot.YELLOW)))
+        self.assertIn("if facing 000°", e.find("detail/contact").get("callsign"))
+        self.assertEqual(self.post("/api/df/facing", {"heading": 450})[0], 200)
+        e = self.tick()[uid]
+        self.assertEqual(value(e, "bearing"), "120.0")
+        self.assertIn("face 090° true", e.find("detail/remarks").text)
+        self.assertEqual(self.session.state()["facing"], 90)
+        self.session.manual = (41.0, -75.0)                                      # walked on: the line stays where it was taken
+        self.assertEqual(self.tick(), {})
+        self.session.turned(350)                                                 # with a compass: red, and no "if"
+        self.session.event({**report, "bearings": [{"t": time.time(), "bearing": 30.0, "quality": 9.0}]})
+        e = self.tick()[uid]
+        self.assertEqual((value(e, "bearing"), value(e, "color"), e.find("point").get("lat")), ("20.0", str(cot.RED), "41.0000000"))
+        self.assertNotIn("if facing", e.find("detail/contact").get("callsign"))
 
     def test_whose_position(self):
         here = lambda lat, **more: (self.post("/api/phone", {"lat": lat, "lon": -75.0, **more})[0], self.session.position())[1]

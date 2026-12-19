@@ -98,6 +98,8 @@ public class PhoneService extends Service {
         LocationManager locations = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         for (String p : new String[]{LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER}) {
             try {
+                Location last = locations.getLastKnownLocation(p);
+                if (last != null && (fix == null || last.getTime() > fix.getTime())) fix = last;
                 if (locations.isProviderEnabled(p)) locations.requestLocationUpdates(p, 2000, 0, listener, on);
             } catch (RuntimeException ignored) {    // not on this phone, or not allowed
             }
@@ -108,10 +110,11 @@ public class PhoneService extends Service {
         if (thread == null) return;
         long began = System.currentTimeMillis();
         Location at = fix != null && began - fix.getTime() < 30_000 ? fix : null;
-        double facing = withCompass && at != null ? compass.heading(at) : Double.NaN;      // only true north will do
+        // Only true north will do; for that, an old position is as good as a new one.
+        double facing = withCompass && fix != null ? compass.heading(fix) : Double.NaN;
         StringBuilder say = new StringBuilder("{");
         if (at != null) say.append(String.format(Locale.ROOT, "\"lat\":%.7f,\"lon\":%.7f", at.getLatitude(), at.getLongitude()));
-        if (!Double.isNaN(facing)) say.append(String.format(Locale.ROOT, ",\"heading\":%.1f", facing));
+        if (!Double.isNaN(facing)) say.append(String.format(Locale.ROOT, at != null ? ",\"heading\":%.1f" : "\"heading\":%.1f", facing));
         String answer = post(say.append("}").toString());
         long now = System.currentTimeMillis();
         if (answer != null) answeredAt = now;

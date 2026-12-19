@@ -186,7 +186,7 @@ Shut the Pi down with its power button before cutting the power, to protect the 
 
 ## ATAK
 
-SilentVane can draw on the map of ATAK, with no plugin to install. Tick **Show in ATAK** on the Overview tab, and
+SilentVane can draw on the map of ATAK, with no plugin to install. Tick **Show in ATAK** on the Overview or Planchette tab, and
 every phone on the same network with ATAK open shows:
 
 - **nodes that report a position**, with their name, when they were last heard, and how far off the position may be
@@ -196,8 +196,10 @@ every phone on the same network with ATAK open shows:
 - **where saved bearings cross**, with a circle the transmitter is probably in.
 
 A line needs two things besides a bearing: where you are, and which way the antennas face. The Android app gives both:
-on the Planchette tab switch on "Phone compass", then open ATAK. The app goes on in the background, with a notification
-to stop it, as long as "Show in ATAK" is ticked.
+on the Planchette tab (which has the same tick box) switch on "Phone compass", then open ATAK. The app goes on in the
+background, with a notification to stop it, as long as "Show in ATAK" is ticked. Without a compass the line is yellow
+instead of red, and its name says which way it assumes the antennas face: north, or what you set on the Planchette tab.
+A line stays for ten minutes, or until the next bearing.
 
 In field mode, have the phones join the SilentVane Wi-Fi. They have no internet there, so download the map of the
 area in ATAK first. If nothing appears, check in ATAK that Settings, Network Connections, Manage Inputs has the default

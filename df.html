@@ -22,6 +22,7 @@ a { color: var(--s1); }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; } .between { justify-content: space-between; align-items: center; }
 label { display: grid; gap: 4px; font-size: 14px; color: var(--ink2); }
+label.check { display: flex; align-items: center; gap: 8px; min-height: 40px; margin-top: 6px; } label.check input { width: 20px; height: 20px; min-height: 0; }
 input, select, button { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 6px 10px; min-height: 40px; }
 input[type=number] { width: 100px; } input[type=range] { width: 100%; padding: 0; accent-color: var(--accent); }
 button { cursor: pointer; } button:disabled { opacity: .45; cursor: default; }
@@ -82,6 +83,8 @@ td, th { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--grid); } td:last
     <svg id="lob" viewBox="0 0 400 400" role="img" aria-label="Line of bearing to the signal, with straight ahead at the top"></svg>
     <p class="note" id="turnNote"></p>
     <p class="note alert" id="calNote" hidden></p>
+    <label class="check"><input type="checkbox" id="atak"> Show in ATAK</label>
+    <p class="note" id="atakNote" hidden></p>
   </section>
 
   <section class="card">
@@ -147,7 +150,7 @@ function heading() { $("heading").textContent = `${shownDir()}° ${point(shownDi
 $("dir").oninput = heading;
 for (const b of document.querySelectorAll("[data-turn]")) b.onclick = () => { $("dir").value = wrap(shownDir() + +b.dataset.turn); heading(); };
 try { $("declination").value = localStorage.getItem("declination") || 0; } catch {}
-$("declination").onchange = () => { try { localStorage.setItem("declination", declination()); } catch {} heading(); };
+$("declination").onchange = () => { try { localStorage.setItem("declination", declination()); } catch {} heading(); if (state && state.array) faced(); };
 
 $("sound").onclick = () => {
   audio = audio || new AudioContext(); const on = $("sound").getAttribute("aria-pressed") !== "true";
@@ -196,6 +199,11 @@ async function poll() {
   $("calNote").hidden = !(arr && fresh && c && c.alike < 0.9);
   if (c) $("calNote").textContent = `The antenna channels match poorly (${c.alike}), so bearings may be off. Check all five cables.`;
   $("facingBox").hidden = !arr || s.heading != null;
+  if (s.facing != null && document.activeElement !== $("facing")) $("facing").value = Math.round(wrap(s.facing - declination())) % 360;
+  $("atak").checked = s.atak;
+  const atakSays = !s.atak ? "" : !s.position ? "The line needs to know where you are: use this phone's GPS, below." : !s.lob ? "The line appears with the first bearing."
+    : s.lob.heading == null ? `No compass was on for this bearing, so the line in ATAK is yellow and assumes you face ${three(facing())} true. ${window.LoraApp && LoraApp.heading ? "Switch on the phone compass" : "Set which way you face below"} to make it right.` : "";
+  $("atakNote").textContent = atakSays; $("atakNote").hidden = !atakSays;
   $("save").disabled = !("bearing" in s.estimate);
   $("undo").textContent = arr ? "Clear bearings" : "Undo last"; $("undo").disabled = arr ? !s.doa.length : !s.samples.length;
   const e = s.estimate;
@@ -260,7 +268,9 @@ if (window.LoraApp && LoraApp.heading) {
   }, 100);
 }
 $("onlyOff").onclick = act("/api/df/only", () => ({ node: null }));
-$("facing").onchange = () => { poll(); map(); };
+const faced = async () => { try { await api("/api/df/facing", { heading: facing() }); } catch (e) { fail(e.message); } poll(); map(); };
+$("facing").onchange = faced;
+$("atak").onchange = async e => { try { await api("/api/atak", { on: e.target.checked }); } catch (err) { fail(err.message); } poll(); };
 // In the Android app, the phone's own GPS can place this spot.
 if (window.LoraApp && LoraApp.position) {
   $("phoneGps").hidden = false;

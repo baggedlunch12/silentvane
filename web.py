@@ -491,6 +491,8 @@ class Handler(BaseHTTPRequestHandler):
                 app.session.new_spot(here or None)
             elif self.path == "/api/df/heading":       # a compass that turns with the array
                 app.session.turned(number(req, "heading", -720, 720))
+            elif self.path == "/api/df/facing":        # set by hand, for when no compass tells
+                app.session.facing = number(req, "heading", -720, 720) % 360
             elif self.path == "/api/phone":            # the Android app, also while another app is in front
                 app.atak.met(self.client_address[0])
                 if "heading" in req:

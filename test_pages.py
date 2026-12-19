@@ -8,6 +8,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 import web
 
 HERE = Path(__file__).resolve().parent
@@ -53,7 +54,8 @@ class Pages(unittest.TestCase):
 
     def run_df(self, *args, **server):
         """What Planchette shows before, during and after a pretend hunt."""
-        with tempfile.TemporaryDirectory() as root:
+        with tempfile.TemporaryDirectory() as root, \
+                mock.patch("cot.EVERYONE", ("239.2.3.1", 16969)), mock.patch("cot.DIRECT", 14242):      # no real ATAK
             s = web.Server(("127.0.0.1", 0), Path(root), demo=True, **server)
             threading.Thread(target=s.serve_forever, daemon=True).start()
             try:
@@ -80,6 +82,9 @@ class Pages(unittest.TestCase):
             self.assertRegex(now["note"], r"^LOB \d{3}° relative, \d{3}° true \([NESW]+\), heard \d+ s ago$")
             self.assertEqual("Fix this phone" in now["turnNote"], bool(phone))
             self.assertEqual(out["saved"]["rows"], 2)             # the heading row and the bearing
+            self.assertEqual(out["atak"][:2], [[False, ""], [True, ""]])
+            self.assertEqual(out["atak"][2][0], True)
+            self.assertRegex(out["atak"][2][1], "yellow and assumes you face 090° true. " + ("Switch on the phone" if phone else "Set which way"))
 
     def test_turning_an_antenna(self):
         out = self.run_df(radio="rtlsdr")

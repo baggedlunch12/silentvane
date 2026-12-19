@@ -31,6 +31,7 @@ class DfSession:
         self.array = array                         # {"shape", "size"} for a KrakenSDR array, else None
         self.target = self.armed = self.manual = self.message = None
         self.headings = deque(maxlen=1200)         # (time, true degrees), when a compass reports them
+        self.facing = None                         # where the array faces (true degrees), as set on the page
         self.phone = None                          # (when, (lat, lon), turns with the array) from the phone app
         self.reset_live()
         self.spot = 1 + max((r["n"] or 0 for r in self.rows("SELECT max(spot) n FROM df_samples")), default=0)
@@ -91,8 +92,8 @@ class DfSession:
                 self.calibration = e.get("array")
                 for b in e.get("bearings", []):
                     if b["t"] >= self.since:
-                        facing = self.heading_at(b["t"])
-                        self.doa.append(b if facing is None else {**b, "heading": facing})
+                        facing, at = self.heading_at(b["t"]), self.position()
+                        self.doa.append({**b, **({} if facing is None else {"heading": facing}), **({"at": at} if at else {})})
             # A packet is decoded once it ends, after its bearing: label both with who sent the copy heard.
             for d in e.get("decoded", []):
                 for b in (*self.packets, *self.doa):
@@ -223,7 +224,7 @@ class DfSession:
                     "samples": s, "estimate": self.estimate(heading),
                     "array": self.array, "look": self.look, "calibration": self.calibration,
                     "doa": self.chosen()[-100:], "only": self.only, "lob": self.lob(),
-                    "heading": self.heading_at(time.time(), 3),
+                    "heading": self.heading_at(time.time(), 3), "facing": self.facing,
                     "position": self.position(), "manual": bool(self.manual),
                     "gps": self.gps.summary() if self.gps else None}
 
