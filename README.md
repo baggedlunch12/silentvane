@@ -223,11 +223,28 @@ A USB GPS (NMEA over serial) is logged while the web page runs, or with `./gps.p
 found by itself, use `./web.py --gps /dev/ttyUSB0`. Positions are in the `track` table and are
 matched to packets by time.
 
+### Carrying it in a ruck
+
+![The ruck panel, wired](hardware/ruck_panel_wired.png)
+
+`hardware/ruck_panel.scad` (and its STL files) is a 3D-printable panel for MOLLE webbing inside a ruck.
+It is a design so far: nobody has printed it or tried its cooling yet.
+
+- The **plate** holds the KrakenSDR and a Pi 5 in an Argon NEO 5 case, the **guard** covers them and
+  carries a 40 mm USB fan, and the **tray** holds a USB power bank. All print without supports on a
+  220 × 220 mm bed; use PETG or ASA. Plate and tray together are about 320 mm tall, 216 mm wide.
+- Measure your cases and power bank first and set their sizes at the top of the file: the sizes in it
+  come from sellers, who disagree.
+- Also needed: four M4 countersunk bolts (12 mm) and heat-set inserts, four M3 bolts and nuts for the
+  fan, and 25 mm strap.
+- The power bank must give 5 V at 3 A on two USB-C ports at once. Expect about 18–20 W, so 3.5–4
+  hours from 24,000 mAh (an estimate, not measured).
+
 ## Files
 
 `silentvane` starts and stops it, `monitor.py` runs the B205mini, `kraken.py` the KrakenSDR and RTL-SDR, `sdr.py` the HackRF, `doa.py` turns five channels into a bearing, `lora_dsp.py` and `kernel.c` find LoRa with known settings, `bursts.py` finds any burst and LoRa
 with unknown settings, `web.py`, `web.html` and `df.html` are the web pages,
-`decode.py` turns LoRa symbols into bytes, `protocols.py` reads Meshtastic, MeshCore and LoRaWAN, `nodes.py` lists the nodes heard, `df.py` and `dfsession.py` do the direction finding, `gps.py` reads the GPS, and `synth.py` makes test signals. `android/` is the Android app, `static/` the app manifest and icons, and `hardware/` the KrakenSDR antenna base.
+`decode.py` turns LoRa symbols into bytes, `protocols.py` reads Meshtastic, MeshCore and LoRaWAN, `nodes.py` lists the nodes heard, `df.py` and `dfsession.py` do the direction finding, `gps.py` reads the GPS, and `synth.py` makes test signals. `android/` is the Android app, `static/` the app manifest and icons, and `hardware/` the 3D-printable antenna base and ruck panel.
 
 ## License
 
