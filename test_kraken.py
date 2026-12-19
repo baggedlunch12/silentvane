@@ -4,7 +4,7 @@ import ctypes
 import threading
 import unittest
 import numpy as np
-from kraken import CALLBACK, Kraken
+from kraken import CALLBACK, Kraken, not_opened
 from monitor import limits
 from survey import parse_range, rate_for, steps
 
@@ -96,6 +96,10 @@ class TestKraken(unittest.TestCase):
         with self.assertRaises(Exception):
             parse_range("2.4g", "kraken")
         parse_range("2.4g", "b205")
+
+    def test_not_opened(self):              # no permission is not the same as already in use
+        self.assertIn("plug it in again", not_opened("KrakenSDR", -3))
+        self.assertIn("another program", not_opened("KrakenSDR", -6))
 
     def test_callback_type(self):
         self.assertTrue(issubclass(CALLBACK, ctypes._CFuncPtr))

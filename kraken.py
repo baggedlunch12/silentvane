@@ -24,10 +24,14 @@ CALLBACK = ctypes.CFUNCTYPE(None, ctypes.POINTER(ctypes.c_ubyte), ctypes.c_uint3
 
 
 def library():
-    try:
-        lib = ctypes.CDLL("librtlsdr.so.0")
-    except OSError:
-        sys.exit("librtlsdr is missing: sudo apt install librtlsdr0")
+    for name in ("librtlsdr.so.0", "librtlsdr.so.2"):      # Debian's, and Ubuntu 24.04's
+        try:
+            lib = ctypes.CDLL(name)
+            break
+        except OSError:
+            pass
+    else:
+        sys.exit("librtlsdr is missing: sudo apt install librtlsdr0 (librtlsdr2 on Ubuntu 24.04)")
     dev, u32, s = ctypes.c_void_p, ctypes.c_uint32, ctypes.c_char_p
     for name, args in {"get_device_count": [], "get_device_usb_strings": [u32, s, s, s],
                        "open": [ctypes.POINTER(dev), u32], "close": [dev],
@@ -42,6 +46,13 @@ def library():
         f.argtypes = args
         f.restype = u32 if name in ("get_device_count", "get_sample_rate") else ctypes.c_int
     return lib
+
+
+def not_opened(name, code):
+    if code == -3:      # LIBUSB_ERROR_ACCESS: plugged in before its driver was installed
+        return (f"This user may not use the {name} yet. Unplug its USB data cable and plug it in again; "
+                "if that does not help, run install.sh again.")
+    return f"Could not open the {name}. Is another program using it?"
 
 
 def devices(lib):
@@ -73,8 +84,9 @@ class Kraken:
             if self.serial:
                 print(f"warning: no channel with serial {self.serial}; using serial {found[0][1]}", file=sys.stderr)
         self.dev = ctypes.c_void_p()
-        if self.lib.rtlsdr_open(ctypes.byref(self.dev), index) < 0:
-            sys.exit(f"Could not open the {self.name}. Is another program using it?")
+        code = self.lib.rtlsdr_open(ctypes.byref(self.dev), index)
+        if code < 0:
+            sys.exit(not_opened(self.name, code))
         atexit.register(self.lib.rtlsdr_close, self.dev)
         count = self.lib.rtlsdr_get_tuner_gains(self.dev, None)
         steps = (ctypes.c_int * max(count, 1))()
@@ -314,8 +326,9 @@ class KrakenArray:
         self.devs = []
         for serial in SERIALS:
             dev = ctypes.c_void_p()
-            if self.lib.rtlsdr_open(ctypes.byref(dev), found[serial]) < 0:
-                sys.exit("Could not open the KrakenSDR. Is another program using it?")
+            code = self.lib.rtlsdr_open(ctypes.byref(dev), found[serial])
+            if code < 0:
+                sys.exit(not_opened("KrakenSDR", code))
             atexit.register(self.lib.rtlsdr_close, dev)
             self.devs.append(dev)
         self.noise(False)

@@ -1,7 +1,7 @@
 # SilentVane
 
 Detects, decodes, records and locates LoRa transmissions in the US 902–928 MHz band on a
-Raspberry Pi 4. It only receives. It works with a KrakenSDR, an RTL-SDR, a HackRF or an Ettus
+Raspberry Pi 4 or 5. It only receives. It works with a KrakenSDR, an RTL-SDR, a HackRF or an Ettus
 USRP B205mini; **Planchette**, its direction finding, takes bearings with the KrakenSDR's five
 antennas (with any other radio, it guides a hunt with a directional antenna).
 
@@ -11,21 +11,43 @@ and so have GPS, finding a transmitter with a directional antenna, and the Krake
 against a transmitter in a known direction. The RTL-SDR and HackRF drivers are tested against
 simulated radios only: no RTL-SDR dongle or HackRF has been tried yet.
 
-    sudo apt install uhd-host python3-uhd python3-numpy python3-scipy gcc make libfftw3-dev
-    sudo uhd_images_downloader -t b2xx
-    make                             # build the C kernel (once)
+## Install
+
+On a Raspberry Pi 4 or 5 with 64-bit Raspberry Pi OS (Lite is enough), or on another Debian or Ubuntu
+computer, run this one line:
+
+    curl -fsSL https://raw.githubusercontent.com/baggedlunch12/silentvane/main/install.sh | bash
+
+It asks for your password, to install the packages it needs. Then plug in the radio and start it:
+
+    silentvane start
+
+It prints the address to open on a phone or laptop on the same network. No radio yet? Use
+`silentvane start --demo`; its first start takes a few minutes, while it makes the signals.
+
+- **What the line does:** it runs [install.sh](install.sh), which installs packages with `apt`, downloads
+  SilentVane into `~/silentvane`, builds it, lets you use the radio without being root, and adds the
+  `silentvane` command. Read it first if you like.
+- **Tested on** clean Debian 13 (which Raspberry Pi OS is based on), Debian 12 and Ubuntu 24.04, all
+  64-bit ARM.
+- **To update:** run the same line again, then `silentvane restart`. What you collected stays.
+- **B205mini:** plug it in before installing, or end the line with `| bash -s -- --b205`. Its driver is
+  large, so it is left out otherwise. Connect a 902–928 MHz antenna to **RX2**, and the radio to a
+  blue USB 3 port.
+- **To remove it:** `silentvane stop`, then delete `~/silentvane` and `/usr/local/bin/silentvane`.
+  Everything you collected is in `~/silentvane/data`: copy that first if you want to keep it.
+
+The parts also run one by one, from `~/silentvane`:
+
     ./monitor.py                     # cycle through the bands, 60 s each
     ./monitor.py --band meshtastic   # stay on one
     ./monitor.py --report            # summary
     make test                        # simulated signals, no radio needed (page checks need nodejs)
 
-Connect a 902–928 MHz antenna to **RX2**, and the radio to a blue USB 3 port.
-
 ## KrakenSDR
 
 Every program takes `--radio kraken` to use a KrakenSDR instead of the B205mini:
 
-    sudo apt install librtlsdr0
     ./monitor.py --radio kraken --band meshtastic --gain 40
     ./web.py --lan --radio kraken
 
@@ -101,8 +123,8 @@ Tested in simulation for SF7–12 at 62.5, 125, 250 and 500 kHz; on the air, so 
 
 | Radio | `--radio` | Covers | Rate here | Gain | Needs |
 |---|---|---|---|---|---|
-| KrakenSDR | `kraken` | 24–1766 MHz | 2.4 MS/s | 0–49.6 dB | `librtlsdr0` |
-| RTL-SDR dongle (Blog V3/V4, NooElec…) | `rtlsdr` | 24–1766 MHz | 2.4 MS/s | 0–49.6 dB | `librtlsdr0` |
+| KrakenSDR | `kraken` | 24–1766 MHz | 2.4 MS/s | 0–49.6 dB | `librtlsdr0`, or `librtlsdr2` on Ubuntu 24.04 |
+| RTL-SDR dongle (Blog V3/V4, NooElec…) | `rtlsdr` | 24–1766 MHz | 2.4 MS/s | 0–49.6 dB | the same |
 | HackRF One | `hackrf` | 1–6000 MHz | 6.5 MS/s | 0–102 dB (LNA, then VGA) | `python3-soapysdr soapysdr-module-hackrf` |
 | B205mini | `b205` | 70–6000 MHz | 6.5 MS/s | 0–76 dB | `uhd-host python3-uhd` |
 
@@ -115,11 +137,7 @@ Tested in simulation for SF7–12 at 62.5, 125, 250 and 500 kHz; on the air, so 
 
 ## Starting it
 
-Once, to put the `silentvane` command on the path (it runs from any folder):
-
-    sudo ln -sf "$PWD/silentvane" /usr/local/bin/silentvane
-
-Then:
+The installer adds the `silentvane` command, which runs from any folder:
 
     silentvane start          # finds the radio plugged in, starts, and opens the page in the browser
     silentvane start --demo   # simulated signals, no radio needed
@@ -248,7 +266,7 @@ nobody has printed them or tried their cooling yet.
 
 ## Files
 
-`silentvane` starts and stops it, `monitor.py` runs the B205mini, `kraken.py` the KrakenSDR and RTL-SDR, `sdr.py` the HackRF, `doa.py` turns five channels into a bearing, `lora_dsp.py` and `kernel.c` find LoRa with known settings, `bursts.py` finds any burst and LoRa
+`install.sh` installs and updates SilentVane, `silentvane` starts and stops it, `monitor.py` runs the B205mini, `kraken.py` the KrakenSDR and RTL-SDR, `sdr.py` the HackRF, `doa.py` turns five channels into a bearing, `lora_dsp.py` and `kernel.c` find LoRa with known settings, `bursts.py` finds any burst and LoRa
 with unknown settings, `web.py`, `web.html` and `df.html` are the web pages,
 `decode.py` turns LoRa symbols into bytes, `protocols.py` reads Meshtastic, MeshCore and LoRaWAN, `nodes.py` lists the nodes heard, `df.py` and `dfsession.py` do the direction finding, `gps.py` reads the GPS, and `synth.py` makes test signals. `android/` is the Android app, `static/` the app manifest and icons, and `hardware/` the 3D-printable antenna base and ruck panels.
 
