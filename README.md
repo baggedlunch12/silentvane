@@ -232,14 +232,14 @@ inside a ruck: one for a Pi 5 in an Argon NEO 5 case, one for the KrakenSDR. The
 nobody has printed them or tried their cooling yet.
 
 - Each panel is a **plate** that holds the case and a **guard** that covers it. The Pi's guard carries a
-  40 mm USB fan. Side by side they take 282 × 162 mm and are 54 mm deep. The largest part is
+  40 mm USB fan. Side by side they take 288 × 162 mm and are 54 mm deep. The largest part is
   188 × 162 mm; all four print without supports. Use PETG or ASA.
 - The antenna sockets point up and the plugs down. The data cable between the two is a short one,
   USB-A to USB-C with 90° plugs, about 10 cm long; USB 2.0 is enough. The Pi's power cable needs a 90° USB-C
   adapter.
 - The KrakenSDR's sizes come from KrakenRF's drawings, and its panel fits both its older case and the
-  newer one with two horns. The Argon case's size comes from a seller: measure yours first and set it
-  at the top of the file.
+  newer one with two horns. The Argon case was measured: 71.25 × 94.65 × 30.25 mm. The 90° plugs may
+  stick out up to 19.5 mm.
 - Also needed: eight M4 countersunk bolts (12 mm) and heat-set inserts, four M3 bolts and nuts for the
   fan, and 25 mm strap.
 - The power bank goes at the bottom of the ruck or in a side pouch. It must give 5 V at 3 A on two

@@ -17,7 +17,7 @@
 //
 // The KrakenSDR's sizes come from KrakenRF's drawings, and its panel fits both of its cases: the older,
 // plain one and the newer one with two horns beside the antenna sockets. The Argon case's size (n_w,
-// n_l, n_h) is a seller's, and roughly agrees with a photo: measure yours.
+// n_l, n_h) was measured on a real one; its sockets were placed from a photo.
 
 part = "view";
 only = "";            // in the views, draw just this colour
@@ -28,11 +28,13 @@ k_b = 104.5;
 k_h = 21.5;
 sma_x = [-57.5, -29.6, -1.7, 26.3, 54.2];       // its sockets, from the middle
 usb_x = [-62.9, -32];                           // power, data
-n_w = 73;             // Argon NEO 5 case: width (across), length (up), height
-n_l = 97;
-n_h = 33;
+n_w = 71.25;          // Argon NEO 5 case: width (across), length (up), height
+n_l = 94.65;
+n_h = 30.25;
+n_usb = [34.4, 52.3];  // middles of its USB sockets, from the left; and of its power socket, from the top
+n_pwr = 17.5;
+elbow = 19.5;          // how far a 90-degree plug sticks out of its socket
 
-pw = 92.5;            // Pi panel: width
 kw = 188.3;           // KrakenSDR panel: width
 h = 162;              // both: height
 between = 1.5;        // from one to the other
@@ -41,16 +43,17 @@ gap = 47;             // plate to guard: the tallest part and the fan must fit
 guard_t = 3;
 clear = 0.8;          // play around the cases
 lift = 4;             // air under the cases; the straps and the fan's cable pass here
-nx = 14;              // the Argon case's lower left corner; left of it, the 90-degree power plug
+nx = elbow + 1.5;     // the Argon case's lower left corner; left of it, the 90-degree power plug
 kx = 5.5;             // the KrakenSDR's
+pw = nx + n_w + 5.5;  // Pi panel: width
 up = 32;              // both cases' lower edge: room for plugs
 strap = 27;           // slots, for 25 mm strap
 slot = 4.5;
 fan_x = pw / 2;
 n_strap = [28];       // lower ends of the strap slots, up from the case's lower edge: clear of the
 k_strap = [4.5, 73.5];                          // Argon's fins and of the KrakenSDR's own fan
-p_molle = [54.8];     // centres of the MOLLE strap slots
-k_molle = [37, 151.3];
+k_molle = [37, 151.3];                          // centres of the MOLLE strap slots; on the Pi panel,
+p_molle = [pw + between + k_molle[0] - 76.2];   // two webbing columns further left
 $fn = 48;
 
 function posts(w) = [[8, 8], [w - 8, 8], [8, h - 8], [w - 8, h - 8]];
@@ -177,12 +180,12 @@ module kraken() translate([kx, up, t + lift + 0.02]) {
     c("white") translate([34, 52, k_h]) linear_extrude(0.4) text("KrakenSDR", size = 8, halign = "center", valign = "center");
 }
 module neo5() translate([nx, up, t + lift + 0.02]) {
-    c("#222") difference() { translate([1, 0, 0]) cube([n_w - 2, n_l, n_h]); translate([15, -1, n_h - 5]) cube([43, 21, 9]); }
+    c("#222") difference() { translate([1, 0, 0]) cube([n_w - 2, n_l, n_h]); translate([14, -1, n_h - 5]) cube([43, 21, 9]); }
     c("#222") translate([0, 1, 0]) cube([n_w, n_l - 2, 16]);
-    c("#4a5058") for (i = [0 : 6]) translate([17.5 + i * 6, 0.2, n_h - 8]) cube([2, 19.5, 7]);
-    c("#c8ccd0") { for (x = [48, 30]) translate([x, -1.5, 9.6]) cube([14, 3, 16]);
-        translate([10, -1.5, 9.6]) cube([16, 3, 13.5]); translate([-0.5, n_l - 22, 9.6]) cube([3, 9, 3.4]); }
-    c("white") translate([65, 80, n_h]) rotate(90) linear_extrude(0.4) text("neo", size = 7, halign = "center");
+    c("#4a5058") for (i = [0 : 6]) translate([16.5 + i * 6, 0.2, n_h - 8]) cube([2, 19.5, 7]);
+    c("#c8ccd0") { for (x = n_usb) translate([x - 7, -1.5, 9.6]) cube([14, 3, 16]);
+        translate([7.5, -1.5, 9.6]) cube([16, 3, 13.5]); translate([-0.5, n_l - n_pwr - 4.5, 9.6]) cube([3, 9, 3.4]); }
+    c("white") translate([63, 78, n_h]) rotate(90) linear_extrude(0.4) text("neo", size = 7, halign = "center");
 }
 module wrap(x, wd, ht, ys) for (y = ys) translate([x - 2.2, up + y + 1, 0]) {
     difference() { translate([0, 0, t + 0.6]) cube([wd + 4.4, 25, lift + ht + 1.6]);
@@ -196,13 +199,14 @@ module kraken_kit() { kraken(); c("#d9772b") wrap(kx, k_l, k_h, k_strap); }
 
 // Room that the plugs need: 90-degree ones for the Pi's power and at both ends of the data cable
 module pi_plugs() {
-    translate([nx - 11, up + n_l - 33, t + lift + 7.3]) cube([11, 22, 8]);
-    for (x = [30, 48]) translate([nx + x - 1, up - 17, t + lift + 9.6]) cube([17, 16.9, 8]);
+    translate([nx - elbow, up + n_l - n_pwr - 16, t + lift + 7.3]) cube([elbow, 21, 8]);
+    translate([nx - elbow, up + n_l - n_pwr - 40, t + lift + 7.3]) cube([8.6, 25, 8]);    // the cable's own plug
+    for (x = n_usb) translate([nx + x - 8, up - elbow, t + lift + 9.6]) cube([16, elbow - 0.1, 8]);
 }
 module kraken_plugs() {
     for (x = sma_x) translate([kx + k_l / 2 + x, up + k_b + 3, t + lift + 5.3]) rotate([-90, 0, 0]) cylinder(d = 9.3, h = 25);
     translate([kx + k_l / 2 + usb_x[0] - 6.2, up - 27, t + lift + 0.6]) cube([12.4, 27, 7]);
-    translate([kx + k_l / 2 + usb_x[1] - 6.2, up - 13, t + lift + 0.6]) cube([12.4, 13, 7]);
+    translate([kx + k_l / 2 + usb_x[1] - 6.2, up - elbow, t + lift + 0.6]) cube([12.4, elbow, 7]);
 }
 
 module flip() translate([0, h, gap + guard_t]) rotate([180, 0, 0]) children();
