@@ -118,6 +118,7 @@ a.link { color: var(--s1); }
     <a href="/df"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m12 12 4-6M12 3v2M12 19v2M3 12h2M19 12h2"/></svg>Planchette</a>
   </nav>
   <div class="card banner" id="hot" role="alert" style="border-left-color:var(--bad)" hidden></div>
+  <div class="card banner" id="clockOff" role="alert" style="border-left-color:var(--bad)" hidden></div>
   <div class="card banner" id="demo" hidden>These are simulated signals, not real ones. Run <code>./web.py</code> without <code>--demo</code> to use the radio.</div>
 
   <section class="card" aria-label="Controls" data-tab="overview">
@@ -210,7 +211,7 @@ const who = id => id == null ? null : nameOf(id) ? `${nameOf(id)} (${id})` : id;
 const mapLink = pos => el("a", { className: "link", href: `https://www.openstreetmap.org/?mlat=${pos.lat}&mlon=${pos.lon}#map=15/${pos.lat}/${pos.lon}`, target: "_blank", rel: "noopener" }, `${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)}`);
 const READ = ["text", "position", "node info", "advert", "channel message", "waypoint", "map report", "traceroute", "neighbour info", "direct message"];
 const ago = t => { const s = Math.max(0, (Date.now() - new Date(t)) / 1000); return s < 90 ? `${Math.round(s)} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
-let status = null, data = null, shown = null, groupChosen = false, nodeList = [];
+let status = null, data = null, shown = null, groupChosen = false, nodeList = [], clockSent = false;
 const TABS = ["overview", "messages", "nodes", "packets", "other"];
 function showTab() {
   const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview";
@@ -248,6 +249,14 @@ async function loadStatus() {
   $("demo").hidden = !s.demo;
   $("hot").hidden = !(s.temp_c >= 80);
   $("hot").textContent = `The Pi is at ${Math.round(s.temp_c)} °C and will slow down to cool off, which can cost packets. Give it more air or let it cool.`;
+  if (s.clock_ok === false && !clockSent && Math.abs(Date.now() - s.now) > 2000) {      // no internet: lend it ours
+    clockSent = true;
+    const off = Math.round(Math.abs(Date.now() - s.now) / 60000);
+    api("/api/clock", { now: Date.now() }).then(() => setTimeout(loadData, 5000), () => {
+      $("clockOff").textContent = `The Pi's clock is off by about ${off || 1} min, so the times here are wrong. It sets itself when the Pi is on the internet.`;
+      $("clockOff").hidden = false;
+    });
+  }
   $("contentsOff").textContent = s.contents === false ? "Reading contents is turned off in data/keys.json: only headers are shown." : "";
   const item = (cls, text) => el("span", {}, el("i", { className: "dot " + cls }), text);
   const hot = s.temp_c >= 80;

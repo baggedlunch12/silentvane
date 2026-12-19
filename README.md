@@ -25,6 +25,8 @@ It asks for your password, to install the packages it needs. Then plug in the ra
 It prints the address to open on a phone or laptop on the same network. No radio yet? Use
 `silentvane start --demo`; its first start takes a few minutes, while it makes the signals.
 
+- **Android app:** open [this download](https://github.com/baggedlunch12/silentvane/releases/download/android/silentvane.apk)
+  on the phone, then open the file and allow installing from the browser. It needs Android 8 or later.
 - **What the line does:** it runs [install.sh](install.sh), which installs packages with `apt`, downloads
   SilentVane into `~/silentvane`, builds it, lets you use the radio without being root, and adds the
   `silentvane` command. Read it first if you like.
@@ -146,6 +148,7 @@ The installer adds the `silentvane` command, which runs from any folder:
     silentvane log            # follow what it prints
     silentvane restart        # again, with the same options
     silentvane stop
+    silentvane field          # for use away from home, see below
 
 Everything is on one page, port 9393: collecting and decoding, and Planchette in its own tab. It
 opens the default browser where there is a screen, and always prints the address (most terminals
@@ -156,6 +159,30 @@ With several radios plugged in it takes the KrakenSDR first, then the B205mini, 
 RTL-SDR; `--kraken`, `--b205`, `--hackrf` or `--rtlsdr` chooses. Other options go to `web.py`
 unchanged (`--gps /dev/ttyUSB0`, `--size 0.12`, `--port 9400`); `--local` keeps it to this
 computer only, and `--no-browser` only prints the address.
+
+## Field mode: away from home
+
+For a ruck or a car: no internet, no keyboard, only a phone. Once, at home (Raspberry Pi OS, or
+another system with NetworkManager):
+
+    silentvane field on
+
+It asks for your password, then for a password for the Pi's own Wi-Fi. Choose a strong one: whoever
+joins can use the page, which has no password of its own. From then on:
+
+- **SilentVane starts when the Pi gets power,** and collects with the settings used last (the first time:
+  Meshtastic). It starts again by itself if the radio drops out, until someone presses Stop.
+- **Where none of its known Wi-Fi networks is in reach, the Pi makes its own,** called SilentVane, about a minute
+  after power-up. Join it with the phone, choose to stay on it without internet, and open
+  http://10.42.0.1:9393 or the app, which finds it by itself. With no phone on it for ten minutes, the Pi
+  looks for a known network for half a minute, so it comes back to yours at home.
+- **The phone sets the Pi's clock.** A Pi without a clock battery does not know the time off the internet;
+  the first page opened sets it, and what was already recorded since power-up is corrected.
+
+Try it at home with `silentvane field now`, and go back with `silentvane field home` or by restarting the
+Pi. `silentvane field off` undoes it all. The Pi's Wi-Fi can be seen by anyone near, unlike the radio, which
+only listens. Without internet, links to OpenStreetMap do not open; Planchette's own map needs none.
+Shut the Pi down with its power button before cutting the power, to protect the card.
 
 ## Web page
 
@@ -171,9 +198,9 @@ the bottom. "Add to Home screen" (or Chrome's "Install") opens it like an app.
 
 ### Android app
 
-Download `silentvane.apk` from the [Android app release](https://github.com/baggedlunch12/silentvane/releases/tag/android) on the
+[Download silentvane.apk](https://github.com/baggedlunch12/silentvane/releases/download/android/silentvane.apk) on the
 phone and open it (allow installing from the browser when asked). The app finds the receiver on
-your Wi-Fi network (or you type its address), shows its pages full screen, keeps the screen on,
+the Wi-Fi network the phone is on (or you type its address), shows its pages full screen, keeps the screen on,
 and lends the phone's GPS and compass to direction finding, so the receiver needs neither.
 The radio stays on the Pi or Gateworks board: Android cannot drive a KrakenSDR or a B205mini.
 GitHub builds the APK (`.github/workflows/android.yml`) whenever `android/` changes.
@@ -266,7 +293,7 @@ nobody has printed them or tried their cooling yet.
 
 ## Files
 
-`install.sh` installs and updates SilentVane, `silentvane` starts and stops it, `monitor.py` runs the B205mini, `kraken.py` the KrakenSDR and RTL-SDR, `sdr.py` the HackRF, `doa.py` turns five channels into a bearing, `lora_dsp.py` and `kernel.c` find LoRa with known settings, `bursts.py` finds any burst and LoRa
+`install.sh` installs and updates SilentVane, `silentvane` starts and stops it, `field.sh` is field mode, `monitor.py` runs the B205mini, `kraken.py` the KrakenSDR and RTL-SDR, `sdr.py` the HackRF, `doa.py` turns five channels into a bearing, `lora_dsp.py` and `kernel.c` find LoRa with known settings, `bursts.py` finds any burst and LoRa
 with unknown settings, `web.py`, `web.html` and `df.html` are the web pages,
 `decode.py` turns LoRa symbols into bytes, `protocols.py` reads Meshtastic, MeshCore and LoRaWAN, `nodes.py` lists the nodes heard, `df.py` and `dfsession.py` do the direction finding, `gps.py` reads the GPS, and `synth.py` makes test signals. `android/` is the Android app, `static/` the app manifest and icons, and `hardware/` the 3D-printable antenna base and ruck panels.
 

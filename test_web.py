@@ -2,12 +2,14 @@ import base64
 import http.client
 import json
 import os
+import signal
 import tempfile
 import threading
 import time
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 import numpy as np
 import web
 from gps import metres
@@ -45,6 +47,7 @@ types = T.SimpleNamespace(TuneRequest=lambda f: f, RXMetadata=Meta, StreamCMD=la
 
 class Web(unittest.TestCase):
     def setUp(self):
+        signal.signal(signal.SIGINT, signal.default_int_handler)       # as web.py does, for tests run in the background
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name) / "data"
         self.server = web.Server(("127.0.0.1", 0), self.root)
@@ -145,6 +148,86 @@ class Web(unittest.TestCase):
             os.environ.pop("PYTHONPATH") if old is None else os.environ.update(PYTHONPATH=old)
         row = self.call("/api/data?hours=0")[1]["lora"][0]
         self.assertEqual(self.call(f"/api/spectrogram?kind=lora&id={row['id']}")[0], 200)
+
+    def test_collects_by_itself(self):
+        fake = Path(self.tmp.name) / "fake"
+        fake.mkdir()
+        (fake / "uhd.py").write_text(FAKE_UHD)
+        c, there = self.server.collector, mock.Mock(return_value=False)
+
+        def until(what, s=25):
+            end = time.time() + s
+            while time.time() < end and not what():
+                time.sleep(0.2)
+            self.assertTrue(what(), list(c.log))
+
+        with mock.patch.dict(os.environ, PYTHONPATH=str(fake)), mock.patch("web.radio_present", there):
+            (self.root / "collect.json").write_text('{"mode": "survey", "range": "not one"}')
+            self.server.collect = True
+            c.collect()
+            time.sleep(3)
+            self.assertIsNone(c.proc)                           # no radio yet
+            there.return_value = True
+            until(lambda: c.wanted == web.DEFAULT)              # damaged settings are not tried for ever
+            c.tried = -60
+            until(c.running)
+            self.assertEqual(c.mode, "monitoring meshtastic")
+            first = c.proc
+            first.kill()                                        # the radio dropped out
+            c.tried = -60
+            until(lambda: c.running() and c.proc is not first)
+            self.call("/api/stop", {})
+            c.tried = -60
+            time.sleep(3)
+            self.assertFalse(c.running())                       # stopped by someone: it stays so
+            job = {"mode": "monitor", "band": "lorawan", "gain": 30}
+            self.assertEqual(self.call("/api/start", job)[0], 200)
+            self.assertEqual(c.wanted, job)
+            c.collect()
+            self.assertEqual(c.wanted, job)                     # remembered for the next power-up
+
+    def test_clock(self):
+        s, t = self.server, "2026-03-01T12:00:00.500000+00:00"
+        self.add_burst()
+        s.before = s.data.last()                                # as if started now: the first is older
+        self.add_burst()
+        store = Store(self.root, 100)
+        store.db.execute("INSERT INTO detections(time, freq_hz, sf, bw) VALUES(?, 9e8, 7, 125000)", (t,))
+        store.db.commit()
+        store.db.close()
+        old = [r["time"] for r in s.data.query("SELECT time FROM bursts ORDER BY id")]
+        status = self.call("/api/status")[1]
+        self.assertLess(abs(status["now"] / 1000 - time.time()), 5)
+
+        now = {"now": (time.time() + 86400) * 1000}
+        with mock.patch("web.time.clock_settime") as put:
+            with mock.patch("web.clock_unset", return_value=False):
+                self.assertTrue(self.call("/api/status")[1]["clock_ok"])
+                self.assertEqual(self.call("/api/clock", now)[0], 200)
+            put.assert_not_called()                             # set from the internet: a phone may not change it
+            with mock.patch("web.clock_unset", return_value=True):
+                self.assertFalse(self.call("/api/status")[1]["clock_ok"])
+                for bad in ({"now": 5}, {"now": "nan"}, {}):
+                    self.assertEqual(self.call("/api/clock", bad)[0], 400)
+                put.side_effect = PermissionError
+                self.assertEqual(self.call("/api/clock", now)[0], 400)
+                put.side_effect = None
+                self.assertEqual(self.call("/api/clock", now)[0], 200)
+                self.assertAlmostEqual(put.call_args.args[1], now["now"] / 1000, places=3)
+                self.assertTrue(self.call("/api/status")[1]["clock_ok"])
+                self.call("/api/clock", now)
+                self.assertEqual(put.call_count, 2)             # the first phone counts, refused or not
+
+        s.clock_check(s.base + 1)                               # too small to matter
+        self.assertEqual([r["time"] for r in s.data.query("SELECT time FROM bursts ORDER BY id")], old)
+        real = s.base
+        s.clock_check(real + 3600)
+        new = [r["time"] for r in s.data.query("SELECT time FROM bursts ORDER BY id")]
+        self.assertEqual(new[0], old[0])
+        self.assertEqual(datetime.fromisoformat(new[1]) - datetime.fromisoformat(old[1]), timedelta(hours=1))
+        self.assertEqual(s.data.query("SELECT time FROM detections")[0]["time"], "2026-03-01T13:00:00.500000+00:00")
+        s.clock_check(real)                                     # and back again
+        self.assertEqual([r["time"] for r in s.data.query("SELECT time FROM bursts ORDER BY id")], old)
 
     def test_direction_finding(self):
         """A whole hunt against the simulated world, through the web interface."""

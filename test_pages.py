@@ -26,6 +26,20 @@ class Pages(unittest.TestCase):
                     got = subprocess.run(["node", "--check", f.name], capture_output=True, text=True)
                     self.assertEqual(got.returncode, 0, f"{page} script {i + 1}:\n{got.stderr}")
 
+    def test_lends_its_clock(self):
+        part = re.search(r"  if \(s\.clock_ok === false.*?\n  }\n", (HERE / "web.html").read_text(), re.S).group()
+        js = """let clockSent = false, sent = []; const ids = {}, $ = i => ids[i] ??= { hidden: true, textContent: "" }, loadData = () => {};
+            const api = async (p, b) => { sent.push(p); if (Math.abs(b.now - Date.now()) > 500) throw "wrong time"; if (refuse) throw "refused"; };
+            function look(ok, off) { const s = { clock_ok: ok, now: Date.now() + off * 1000 };\n""" + part + """}
+            let refuse = false; look(true, 900); look(false, 1); look(undefined, 900);
+            const none = sent.length; look(false, -900); look(false, -900);
+            setTimeout(() => { const quiet = $("clockOff").hidden; clockSent = false; refuse = true; look(false, 900);
+              setTimeout(() => { console.log(JSON.stringify([none, sent, quiet, $("clockOff").hidden, $("clockOff").textContent])); process.exit(); }, 50); }, 50);"""
+        got = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+        none, sent, quiet, hidden, text = json.loads(got.stdout or got.stderr)
+        self.assertEqual((none, sent, quiet, hidden), (0, ["/api/clock"] * 2, True, False))
+        self.assertIn("off by about 15 min", text)
+
     def run_df(self, *args, **server):
         """What Planchette shows before, during and after a pretend hunt."""
         with tempfile.TemporaryDirectory() as root:

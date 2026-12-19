@@ -8,12 +8,14 @@
 #   silentvane log             follow what it prints
 #   silentvane restart         again, with the same options
 #   silentvane stop
+#   silentvane field           for use away from home: its own Wi-Fi, and starting at power-up
 #
 # One page has everything: collecting and decoding, and Planchette (direction finding) in its
 # own tab. Radios: KrakenSDR, RTL-SDR, HackRF, B205mini. With more than one plugged in, the
 # KrakenSDR comes first; choose another with --rtlsdr, --hackrf or --b205. Other options go to
 # web.py as they are (--gps /dev/ttyUSB0, --size 0.12, --port 9400); --local keeps it to this
-# computer only, and --no-browser only prints the link.
+# computer only, and --no-browser only prints the link. --collect starts collecting at once, and
+# --wait gives the radio up to a minute to appear.
 set -euo pipefail
 
 HOME_DIR=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
@@ -23,15 +25,22 @@ LOG="$DATA/silentvane.log"
 SAVED="$DATA/silentvane.args"       # the options of the last start, reused by a bare restart
 PORT=9393
 
-running() { [[ -f $PID ]] && kill -0 "$(cat "$PID")" 2>/dev/null; }
+running() {     # a number left from before a power cut may belong to another program by now
+    [[ -f $PID ]] && [[ $(ps -p "$(cat "$PID")" -o args= 2>/dev/null) == *web.py* ]]
+}
 
 others() {      # copies of web.py not started by this command
     pgrep -f "python[0-9.]* (\./)?web\.py" | grep -vx "$( [[ -f $PID ]] && cat "$PID" || echo none)" || true
 }
 
-address() {     # the address web.py printed when it started
-    local a
+address() {     # the address web.py printed when it started, on the network of now
+    local a ip
     a=$(grep -m1 -oE "https?://[^ ]+" "$LOG" 2>/dev/null) || a="http://localhost:$PORT"
+    if [[ $a != *localhost* ]] && command -v ip >/dev/null; then
+        ip=$(ip -4 route get 10.255.255.255 2>/dev/null | grep -oE "src [0-9.]+" | cut -d' ' -f2) || true
+        [[ -n $ip ]] || ip=$(hostname -I 2>/dev/null | cut -d' ' -f1) || true
+        [[ -z $ip ]] || a="http://$ip:${a##*:}"
+    fi
     echo "${a%/}"
 }
 
@@ -72,7 +81,7 @@ start() {
         mapfile -t saved < "$SAVED"
         set -- "${saved[@]}"
     fi
-    local given=("$@") args=() lan=--lan radio=
+    local given=("$@") args=() lan=--lan radio= wait=
     while (($#)); do
         case $1 in
             --kraken|--rtlsdr|--hackrf|--b205) radio=${1#--} ;;
@@ -80,6 +89,7 @@ start() {
             --radio=*) radio=${1#*=} ;;
             --local) lan= ;;
             --no-browser) browser= ;;
+            --wait) wait=1 ;;
             --port) PORT=$2; args+=(--port "$2"); shift ;;
             --port=*) PORT=${1#*=}; args+=("$1") ;;
             --demo) args+=(--demo); radio=demo ;;
@@ -100,6 +110,15 @@ start() {
     fi
     if [[ -z $radio ]]; then
         radio=$(detect)
+        if [[ $wait ]]; then        # at power-up: let all of a KrakenSDR's receivers appear
+            for _ in $(seq 30); do
+                [[ $radio != kraken && $radio != b205 && $radio != hackrf ]] || break
+                sleep 2
+                [[ $radio != rtlsdr || $(detect) != rtlsdr ]] || break
+                radio=$(detect)
+            done
+            radio=${radio:-kraken}  # the page then says that it is missing, and collecting waits for it
+        fi
         if [[ -z $radio ]]; then
             echo "No radio found on USB (KrakenSDR, RTL-SDR, HackRF or B205mini)."
             echo "Plug one in, or try it with simulated signals: silentvane start --demo"
@@ -162,6 +181,7 @@ case ${1:-help} in
     stop) stop ;;
     status) status ;;
     open) if running; then browse "$(address)"; else echo "SilentVane is not running: silentvane start"; fi ;;
+    field) shift; exec "$HOME_DIR/field.sh" "$@" ;;
     log) exec tail -n 50 -f "$LOG" ;;
-    *) sed -n '2,16s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" ;;
+    *) sed -n '2,18s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" ;;
 esac

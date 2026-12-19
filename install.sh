@@ -56,6 +56,11 @@ main() {
     make -B -C "$dir" kernel.so
     $sudo ln -sfn "$dir/silentvane" /usr/local/bin/silentvane
 
+    if [[ -f /usr/local/lib/silentvane/field.sh ]]; then       # the copy field mode runs as root
+        $sudo install -m 755 "$dir/field.sh" /usr/local/lib/silentvane/field.sh
+        $sudo systemctl try-restart silentvane-field.service
+    fi
+
     # The packages' rules let the plugdev group use the radio. Apply them to one already plugged in.
     if [[ -d /run/udev ]]; then
         $sudo udevadm control --reload

@@ -7,9 +7,11 @@
   ./web.py --gps /dev/ttyUSB0    if the GPS is not found by itself
   ./web.py --radio kraken        use a KrakenSDR instead of the B205mini (also rtlsdr, hackrf)
   ./web.py --radio kraken --array circle --size 0.1    its five antennas in a 10 cm circle, for DF
+  ./web.py --collect             start collecting at once, with the settings used last
 """
 import argparse
 import base64
+import ctypes
 import ipaddress
 import json
 import shutil
@@ -19,7 +21,9 @@ import sqlite3
 import subprocess
 import sys
 import threading
+import time
 from collections import deque
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -35,6 +39,7 @@ from doa import ambiguous
 from survey import RANGES, parse_range
 
 HERE = Path(__file__).resolve().parent
+DEFAULT = {"mode": "monitor", "band": "meshtastic"}      # what --collect does the first time
 LABELS = ("fsk", "ook", "wifi/bluetooth", "cellular", "carrier", "other", "noise", "lora")
 
 
@@ -53,6 +58,7 @@ class Collector:
         self.data, self.proc, self.mode, self.since = data, None, None, None
         self.log, self.lock = deque(maxlen=200), threading.Lock()
         self.spectra, self.count = [], 0           # the newest spectra, and how many there have been
+        self.req, self.wanted, self.tried = None, None, -60    # wanted: kept running, whatever happens
 
     def running(self):
         return self.proc is not None and self.proc.poll() is None
@@ -99,8 +105,30 @@ class Collector:
                 [sys.executable, "-u", str(HERE / args[0]), *args[1:], "--gain", str(gain),
                  "--radio", self.radio, "--data", str(self.data)],
                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
-            self.mode, self.since = mode, datetime.now(timezone.utc).isoformat()
+            self.mode, self.since, self.req = mode, datetime.now(timezone.utc).isoformat(), req
             threading.Thread(target=self.follow, args=(self.proc,), daemon=True).start()
+        if not target:
+            (self.data / "collect.json").write_text(json.dumps(
+                {k: req[k] for k in ("mode", "band", "range", "fast", "gain") if k in req}))
+
+    def collect(self):
+        """Keep collecting from now on, as it was last set."""
+        try:
+            self.wanted = json.loads((self.data / "collect.json").read_text())
+        except (OSError, ValueError):
+            self.wanted = DEFAULT
+
+    def keep_going(self):
+        """Start what is wanted if it is not running: at power-up, and after the radio dropped out."""
+        req = self.wanted
+        if not req or self.running() or time.monotonic() - self.tried < 15 or not radio_present(self.radio):
+            return
+        self.tried = time.monotonic()
+        try:
+            self.start(req)
+        except (ValueError, KeyError, TypeError, argparse.ArgumentTypeError):
+            if self.wanted is req and not self.running():       # set for another radio, or damaged
+                self.wanted = DEFAULT
 
     def follow(self, proc):
         with proc.stdout:
@@ -194,6 +222,27 @@ def temperature():
         return int(Path("/sys/class/thermal/thermal_zone0/temp").read_text()) / 1000
     except (OSError, ValueError):
         return None
+
+
+def clock_unset():
+    """Whether nothing has set this computer's clock since it started (a Pi off the internet)."""
+    try:
+        return ctypes.CDLL(None).adjtimex(ctypes.create_string_buffer(512)) == 5        # TIME_ERROR
+    except (AttributeError, OSError, TypeError):
+        return False                                   # not Linux
+
+
+def set_clock(now):
+    """Set it, in seconds since 1970. Only allowed as the service `silentvane field on` installs."""
+    try:
+        time.clock_settime(time.CLOCK_REALTIME, now)
+    except (AttributeError, PermissionError):
+        raise ValueError("the clock can only be set in field mode: silentvane field on") from None
+
+
+def clock_base():
+    """When this computer started, by its clock: it only changes when the clock is set."""
+    return time.time() - time.clock_gettime(getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC))
 
 
 class Data:
@@ -296,6 +345,21 @@ class Data:
                 "range_db": round(float(high - low))}
 
 
+    def last(self):
+        """The newest row of each table of signals."""
+        return {t: (self.query(f"SELECT max(id) AS id FROM {t}") or [{}])[0].get("id") or 0 for t in ("detections", "bursts")}
+
+    def shift(self, after, seconds):
+        """Correct the times of the rows that came after, once the clock has been put right."""
+        with closing(sqlite3.connect(self.path, timeout=10)) as db, db:
+            for table, last in after.items():
+                if not db.execute("SELECT 1 FROM sqlite_master WHERE name = ?", (table,)).fetchone():
+                    continue
+                for i, t in db.execute(f"SELECT id, time FROM {table} WHERE id > ?", (last,)).fetchall():
+                    db.execute(f"UPDATE {table} SET time = ? WHERE id = ?",
+                               ((datetime.fromisoformat(t) + timedelta(seconds=seconds)).isoformat(), i))
+
+
 STATIC = {"/manifest.webmanifest": "application/manifest+json", "/icon-192.png": "image/png",
           "/icon-512.png": "image/png", "/icon-maskable-512.png": "image/png"}
 
@@ -360,7 +424,7 @@ class Handler(BaseHTTPRequestHandler):
                     "running": running, "mode": c.mode if running else None, "since": c.since if running else None,
                     "log": list(c.log)[-60:], "radio": radio_present(app.collector.radio),
                     "radio_name": RADIO_NAMES[app.collector.radio], "gain_max": limits(app.collector.radio)[2],
-                    "demo": app.demo, "temp_c": temperature(), "contents": protocols.Keys(app.collector.data / "keys.json").contents,
+                    "demo": app.demo, "now": time.time() * 1000, "clock_ok": app.clock_ok(), "temp_c": temperature(), "contents": protocols.Keys(app.collector.data / "keys.json").contents,
                     "free_gb": shutil.disk_usage(app.data.root).free / 1e9, "labels": LABELS,
                     "bands": {k: v["freq"] for k, v in BANDS.items()}, "ranges": RANGES})
             if url.path == "/api/spectrum":
@@ -400,7 +464,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("this is the demo: run ./web.py without --demo to use the radio")
                 else:
                     app.collector.start(req)
+                    app.collector.wanted = req if app.collect and req["mode"] != "df" else None
+            elif self.path == "/api/clock":
+                app.take_clock(number(req, "now", 1767225600000, 4102444800000) / 1000)        # 2026 to 2100
             elif self.path == "/api/stop":
+                app.collector.wanted = None
                 app.world.stop() if app.world else app.collector.stop()
             elif self.path == "/api/df/gain":
                 gain = number(req, "gain", 0, limits(app.collector.radio)[2])
@@ -445,7 +513,7 @@ class Handler(BaseHTTPRequestHandler):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address, data, demo=False, gps=None, radio="b205", array=None):
+    def __init__(self, address, data, demo=False, gps=None, radio="b205", array=None, collect=False):
         super().__init__(address, Handler)
         data.mkdir(parents=True, exist_ok=True)
         Store(data, 5000).db.close()               # creates or updates the database
@@ -457,6 +525,44 @@ class Server(ThreadingHTTPServer):
         if self.world:
             self.world.attach(self.session)
         self.data, self.demo, self.collector = Data(data), demo, Collector(data, self.session, radio, array)
+        self.collect, self.clock_taken, self.stopping = collect and not demo, False, threading.Event()
+        if self.collect:
+            self.collector.collect()
+        if not demo:
+            self.before, self.base = self.data.last(), clock_base()
+            threading.Thread(target=self.watch, daemon=True).start()
+
+    def watch(self):
+        """Keep collecting, if asked to, and notice when the clock is set."""
+        while not self.stopping.wait(2):
+            try:
+                self.clock_check(clock_base())
+                self.collector.keep_going()
+            except Exception as e:              # a full card or a locked database must not end this
+                print(f"watch: {e!r}", flush=True)
+
+    def clock_check(self, base):
+        """The clock was set by the internet or a phone: correct what was recorded since the start."""
+        jump = base - self.base
+        if abs(jump) < 2:
+            return
+        c = self.collector
+        again = c.req if c.running() else None
+        if again:
+            c.stop()                            # it took the time only when it started
+        self.data.shift(self.before, jump)
+        self.base = base
+        if again:
+            c.start(again)
+
+    def clock_ok(self):
+        return self.demo or self.clock_taken or not clock_unset()
+
+    def take_clock(self, now):
+        """The time from a phone, where there is no internet to get it from."""
+        if not self.clock_ok():
+            set_clock(now)
+            self.clock_taken = True
 
     def following(self):
         if self.world:
@@ -464,6 +570,8 @@ class Server(ThreadingHTTPServer):
         return self.collector.running() and self.collector.mode.startswith("following")
 
     def close(self):
+        self.stopping.set()
+        self.collector.wanted = None
         self.collector.stop()
         (self.world.stop if self.world else self.session.gps.stopping.set)()
 
@@ -474,6 +582,7 @@ def main():
     ap.add_argument("--port", type=int, default=9393)
     ap.add_argument("--data", type=Path, default=DATA)
     ap.add_argument("--demo", action="store_true")
+    ap.add_argument("--collect", action="store_true", help="start collecting at once, and keep at it until stopped")
     ap.add_argument("--gps", metavar="DEVICE", help="serial port of the GPS")
     ap.add_argument("--radio", choices=RADIOS, default="b205", help=RADIO_HELP)
     ap.add_argument("--array", choices=("circle", "line", "none"), default="circle",
@@ -488,7 +597,10 @@ def main():
         if not (data / "detections.db").exists():
             print("making simulated signals, about two minutes...", flush=True)
             demo(data)
-    server = Server(("0.0.0.0" if a.lan else "127.0.0.1", a.port), data, a.demo, a.gps, a.radio, array)
+    # Started in the background, this ignores Ctrl+C's signal, and so would the programs it starts:
+    # Stop could then not reach one that is still loading.
+    signal.signal(signal.SIGINT, signal.default_int_handler)
+    server = Server(("0.0.0.0" if a.lan else "127.0.0.1", a.port), data, a.demo, a.gps, a.radio, array, a.collect)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit())
     print(f"http://{lan_address() if a.lan else 'localhost'}:{a.port}  (Ctrl+C to stop)",
           flush=True)
