@@ -225,17 +225,22 @@ matched to packets by time.
 
 ### Carrying it in a ruck
 
-![The ruck panel, wired](hardware/ruck_panel_wired.png)
+![The ruck panels, wired](hardware/ruck_panel_wired.png)
 
-`hardware/ruck_panel.scad` (and its STL files) is a 3D-printable panel for MOLLE webbing inside a ruck.
-It is a design so far: nobody has printed it or tried its cooling yet.
+`hardware/ruck_panel.scad` (and its STL files) is a pair of 3D-printable panels for the MOLLE webbing
+inside a ruck: one for a Pi 5 in an Argon NEO 5 case, one for the KrakenSDR. They are a design so far:
+nobody has printed them or tried their cooling yet.
 
-- The **plate** holds the KrakenSDR and a Pi 5 in an Argon NEO 5 case, and the **guard** covers them
-  and carries a 40 mm USB fan. Both print without supports on a 220 × 220 mm bed; use PETG or ASA.
-  Together they are 216 × 215 mm and 54 mm deep.
-- Measure your cases first and set their sizes at the top of the file: the sizes in it come from
-  sellers, who disagree.
-- Also needed: four M4 countersunk bolts (12 mm) and heat-set inserts, four M3 bolts and nuts for the
+- Each panel is a **plate** that holds the case and a **guard** that covers it. The Pi's guard carries a
+  40 mm USB fan. Side by side they take 282 × 162 mm and are 54 mm deep. The largest part is
+  188 × 162 mm; all four print without supports. Use PETG or ASA.
+- The antenna sockets point up and the plugs down. The data cable between the two is a short one,
+  USB-A to USB-C with 90° plugs, about 10 cm long; USB 2.0 is enough. The Pi's power cable needs a 90° USB-C
+  adapter.
+- The KrakenSDR's sizes come from KrakenRF's drawings, and its panel fits both its older case and the
+  newer one with two horns. The Argon case's size comes from a seller: measure yours first and set it
+  at the top of the file.
+- Also needed: eight M4 countersunk bolts (12 mm) and heat-set inserts, four M3 bolts and nuts for the
   fan, and 25 mm strap.
 - The power bank goes at the bottom of the ruck or in a side pouch. It must give 5 V at 3 A on two
   USB-C ports at once; keep its cables short and thick, so the voltage holds up. Expect about 18–20 W, so 3.5–4
@@ -245,7 +250,7 @@ It is a design so far: nobody has printed it or tried its cooling yet.
 
 `silentvane` starts and stops it, `monitor.py` runs the B205mini, `kraken.py` the KrakenSDR and RTL-SDR, `sdr.py` the HackRF, `doa.py` turns five channels into a bearing, `lora_dsp.py` and `kernel.c` find LoRa with known settings, `bursts.py` finds any burst and LoRa
 with unknown settings, `web.py`, `web.html` and `df.html` are the web pages,
-`decode.py` turns LoRa symbols into bytes, `protocols.py` reads Meshtastic, MeshCore and LoRaWAN, `nodes.py` lists the nodes heard, `df.py` and `dfsession.py` do the direction finding, `gps.py` reads the GPS, and `synth.py` makes test signals. `android/` is the Android app, `static/` the app manifest and icons, and `hardware/` the 3D-printable antenna base and ruck panel.
+`decode.py` turns LoRa symbols into bytes, `protocols.py` reads Meshtastic, MeshCore and LoRaWAN, `nodes.py` lists the nodes heard, `df.py` and `dfsession.py` do the direction finding, `gps.py` reads the GPS, and `synth.py` makes test signals. `android/` is the Android app, `static/` the app manifest and icons, and `hardware/` the 3D-printable antenna base and ruck panels.
 
 ## License
 

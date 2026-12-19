@@ -1,132 +1,154 @@
-// Panel that carries a KrakenSDR and a Raspberry Pi 5 in an Argon NEO 5 case on the MOLLE webbing
-// inside a ruck. Its back is flat: nothing is mounted there.
+// Two panels that carry a Raspberry Pi 5 in an Argon NEO 5 case and a KrakenSDR side by side on the
+// MOLLE webbing inside a ruck. Their backs are flat: nothing is mounted there.
 //
-// Panel: the KrakenSDR on the left, sockets up and down; the Pi at the lower right, USB up, power
-//   to the right; above it, room for plugs.
-// Guard: stands on four posts and keeps cloth and kit off the electronics. Its 40 mm fan, above
-//   the Pi, blows warm air out of the top. Use a 5 V fan with a USB plug: the case covers the
-//   Pi's pins.
+// Pi panel (left) and KrakenSDR panel (right): antenna sockets up, all the plugs down, the Pi's power
+//   socket to the left with a 90-degree plug. A short USB-A to USB-C cable with 90-degree plugs joins
+//   the two, passing in front of the KrakenSDR's power plug. They are separate, so each fits a small
+//   printer; in a narrow ruck they can go one above the other, with a longer cable.
+// Guards: each stands on four posts and keeps cloth and kit off. The Pi's has a 40 mm fan that blows
+//   warm air out of the top. Use a 5 V fan with a USB plug: the case covers the Pi's pins.
 // The USB power bank rides loose, at the bottom of the ruck or in a side pouch.
-// Slots at the top and bottom take three 25 mm MOLLE straps, two webbing columns (76.2 mm) apart.
+// 25 mm MOLLE straps go through the slots at the top and bottom: one column on the Pi panel, two on the
+// KrakenSDR panel, placed so that the panels sit side by side (columns are 38.1 mm apart).
+// 25 mm straps hold the cases too. They come up through slots under each case and wrap around it.
 //
-// part = "plate" or "guard": laid out for printing, no supports, on a 220 x 220 mm bed.
-// part = "view": everything as it goes together; "open": the same without the guard. Not for
-//   printing.
+// part = "pi_plate", "pi_guard", "kraken_plate", "kraken_guard": laid out for printing, no supports.
+// part = "view": everything as it goes together; "open": the same without the guards. Not for printing.
 //
-// MEASURE YOUR KRAKENSDR FIRST and set k_w, k_l, k_h. Sellers disagree on its size:
-// 177 x 112.3 x 25.9 mm or 160 x 120 x 20 mm. Measure the Argon case too (n_w, n_l, n_h): its size
-// here is also a seller's. Keep the Pi's strap off its air vents.
+// The KrakenSDR's sizes come from KrakenRF's drawings, and its panel fits both of its cases: the older,
+// plain one and the newer one with two horns beside the antenna sockets. The Argon case's size (n_w,
+// n_l, n_h) is a seller's, and roughly agrees with a photo: measure yours.
 
 part = "view";
 only = "";            // in the views, draw just this colour
 
-k_w = 112.3;          // KrakenSDR: width, length (up the panel), height
-k_l = 177;
-k_h = 25.9;
-k_holes = [];         // its bottom M3 holes as [x, y] from its lower left corner, once measured
-
-w = 216;              // panel
-h = 215;
-t = 4;
-n_w = 73;             // Argon NEO 5 case: width, length (up the panel), height
+k_l = 177.3;          // KrakenSDR: length (across), width with and without its two horns, height
+k_w = 113.5;
+k_b = 104.5;
+k_h = 21.5;
+sma_x = [-57.5, -29.6, -1.7, 26.3, 54.2];       // its sockets, from the middle
+usb_x = [-62.9, -32];                           // power, data
+n_w = 73;             // Argon NEO 5 case: width (across), length (up), height
 n_l = 97;
 n_h = 33;
-n_holes = [];         // its wall-mount holes as [x, y], once measured
+
+pw = 92.5;            // Pi panel: width
+kw = 188.3;           // KrakenSDR panel: width
+h = 162;              // both: height
+between = 1.5;        // from one to the other
+t = 4;
 gap = 47;             // plate to guard: the tallest part and the fan must fit
 guard_t = 3;
-clear = 0.8;          // play around the KrakenSDR
-lift = 4;             // air under it
-kx = 10.5;            // its lower left corner
-ky = 19;
-nx = 130.8;           // the Argon case's lower left corner
-ny = 15;
+clear = 0.8;          // play around the cases
+lift = 4;             // air under the cases; the straps and the fan's cable pass here
+nx = 14;              // the Argon case's lower left corner; left of it, the 90-degree power plug
+kx = 5.5;             // the KrakenSDR's
+up = 32;              // both cases' lower edge: room for plugs
 strap = 27;           // slots, for 25 mm strap
 slot = 4.5;
-fan_x = 172;
-posts = [[8, 8], [w - 8, 8], [8, h - 8], [w - 8, h - 8]];
+fan_x = pw / 2;
+n_strap = [28];       // lower ends of the strap slots, up from the case's lower edge: clear of the
+k_strap = [4.5, 73.5];                          // Argon's fins and of the KrakenSDR's own fan
+p_molle = [54.8];     // centres of the MOLLE strap slots
+k_molle = [37, 151.3];
 $fn = 48;
 
-k_strap_y = [46, 136];       // lower ends of the KrakenSDR strap slots
-n_strap_y = 76;              // and of the Argon strap slots
-molle_x = [for (i = [-1 : 1]) w / 2 + i * 76.2];         // centres of the MOLLE strap slots
+function posts(w) = [[8, 8], [w - 8, 8], [8, h - 8], [w - 8, h - 8]];
+module outline(w, r = 8) { offset(r) translate([r, r]) square([w - 2 * r, h - 2 * r]); }
+module air(x, y, wd, ln) { translate([x, y]) offset(2.5) offset(-2.5) square([wd, ln]); }
 
-module outline(r = 8) { offset(r) translate([r, r]) square([w - 2 * r, h - 2 * r]); }
-module hslot(x, y) { translate([x, y]) square([strap, slot]); }
-module vslot(x, y) { translate([x, y]) square([slot, strap]); }
-
-module openings() {
-    for (y = k_strap_y) { vslot(kx - clear - slot - 0.7, y); vslot(kx + k_w + clear + 0.7, y); }
-    vslot(nx - clear - slot - 0.7, n_strap_y); vslot(nx + n_w + clear + 0.7, n_strap_y);
-    for (x = molle_x, y = [4.5, h - 4.5 - slot]) hslot(x - strap / 2, y);
-    // accessory straps or cable ties, either side of the upper right bay
-    for (x = [135, 201], y = [122, 140, 158, 176]) translate([x, y]) square([3, 9]);
-    // air under the KrakenSDR and the Pi
-    for (v = [[30, 30], [68, 32], [119, 45]], i = [0 : 5]) translate([kx + 14 + i * 16, v[0]])
-        offset(3) offset(-3) square([8, v[1]]);
-    for (i = [0 : 4]) translate([nx + 12 + i * 11, ny + 14]) offset(2.4) offset(-2.4) square([6, 62]);
+// Slots for a case's straps, just inside its left and right edges, and for the MOLLE straps
+module slots(x, wd, ys, molle) {
+    for (y = ys, sx = [x + 1.5, x + wd - 1.5 - slot]) translate([sx, up + y]) square([slot, strap]);
+    for (m = molle, y = [4.5, h - 4.5 - slot]) translate([m - strap / 2, y]) square([strap, slot]);
 }
 
 // Corner stops: L-shaped, so that the ends stay free for plugs. `leg` is their length up the panel.
-module stops(x, y, wd, ln, leg) {
+module stops(x, wd, ln, leg, ledge, top = true) {
     for (sx = [0, 1], sy = [0, 1])
-        translate([sx ? x + wd + clear : x - clear, sy ? y + ln + clear : y - clear, t - 1])
+        translate([sx ? x + wd + clear : x - clear, sy ? up + ln + clear : up - clear, t - 1])
             mirror([sx, 0]) mirror([0, sy]) translate([-3, -3]) {
                 cube([3, leg, lift + 11]);
-                cube([11, 3, lift + 11]);
-                cube([11, min(leg, 16), lift + 1]);                         // ledge it rests on
+                if (top || sy == 0) cube([11, 3, lift + 11]);
+                cube([11, ledge, lift + 1]);                                // ledge it rests on
             }
 }
 
-module plate() {
+// A plate with a stiffening rim and seats for the guard's posts. Children: 2D openings, then 3D parts,
+// then where to cut the rim.
+module base(w) {
     difference() {
         union() {
-            linear_extrude(t) difference() { outline(); openings(); }
-            // stiffening rim, open at the top right for the fan wall
+            linear_extrude(t) difference() { outline(w); children(0); }
             difference() {
-                linear_extrude(t + 5) difference() { outline(); offset(-3) outline(); }
-                translate([fan_x - 26, h - 10, t]) cube([52, 20, 20]);
+                linear_extrude(t + 5) difference() { outline(w); offset(-3) outline(w); }
+                children(2);
             }
-            for (p = posts) translate(p) cylinder(d = 12.8, h = t);
-            stops(kx, ky, k_w, k_l, 22);
-            for (x = [kx + 2, kx + k_w - 12]) translate([x, ky + k_l / 2 - 8, t - 1]) cube([10, 16, lift + 1]);
-            stops(nx, ny, n_w, n_l, 10);
+            for (p = posts(w)) translate(p) cylinder(d = 12.8, h = t);
+            children(1);
         }
-        for (p = posts) translate([p[0], p[1], -1]) {
+        for (p = posts(w)) translate([p[0], p[1], -1]) {
             cylinder(d = 4.5, h = 30);
             cylinder(d1 = 11, d2 = 4.5, h = 4);                             // M4 countersunk, from the back
             translate([0, 0, 1 + t]) cylinder(d = 12.8, h = 20);            // seat for the post
         }
-        for (p = k_holes) translate([kx + p[0], ky + p[1], -1]) cylinder(d = 3.4, h = 30);
-        for (p = n_holes) translate([nx + p[0], ny + p[1], -1]) cylinder(d = 3.4, h = 30);
     }
 }
 
-module hexes() {
-    for (i = [0 : 13], j = [0 : 15])
+module pi_plate() base(pw) {
+    union() {
+        slots(nx, n_w, n_strap, p_molle);
+        for (i = [0 : 4]) air(nx + 9.5 + i * 12, up + 10, 6, 76);
+        for (x = [17, 27, 72, 82]) translate([x, 17]) square([3, 8]);       // cable ties
+    }
+    stops(nx, n_w, n_l, 9, 8);
+    translate([fan_x - 26, h - 10, t]) cube([52, 20, 20]);                  // no rim at the fan wall
+}
+
+module kraken_plate() base(kw) {
+    union() {
+        slots(kx, k_l, k_strap, k_molle);
+        for (i = [0 : 9], y = [8, 70]) air(kx + 13 + i * 16, up + y, 8, 27);
+        for (x = [24, 37, 70, 80]) translate([x, 13]) square([3, 8]);       // cable ties
+    }
+    union() {
+        stops(kx, k_l, k_b, 7.5, 7.5, false);
+        // its upper stops stand between the horns and the outer antenna sockets
+        for (x = [-74, 62.5]) translate([kx + k_l / 2 + x, up + k_b + clear, t - 1])
+            cube([x < 0 ? 6 : 11.5, 3, lift + 11]);
+        for (x = [28, 84.7, 141.3]) translate([kx + x, up + 38, t - 1]) cube([8, 28, lift + 1]);
+    }
+    union() {                                       // lower where a MOLLE strap passes under plugs
+        translate([22, h - 10, t + 2]) cube([144, 20, 20]);
+        translate([22, -10, t + 2]) cube([30, 20, 20]);
+    }
+}
+
+module hexes(w) {
+    for (i = [0 : ceil(w / 15.6)], j = [0 : 10])
         translate([i * 15.6, j * 18 + (i % 2) * 9]) circle(d = 17.2, $fn = 6);
 }
 
 // Drawn as it stands: posts down to z = 0 (the top of the plate), lattice at z = gap
-module guard() {
+module guard(w, fan = false) {
     difference() {
         union() {
-            translate([0, 0, gap]) linear_extrude(guard_t) {
-                difference() {
-                    outline();
-                    intersection() { offset(-8) outline(); difference() {
-                        hexes();
-                        for (p = posts) translate(p) circle(d = 20);
-                    } }
-                }
+            translate([0, 0, gap]) linear_extrude(guard_t) difference() {
+                outline(w);
+                intersection() { offset(-7) outline(w); difference() {
+                    hexes(w);
+                    for (p = posts(w)) translate(p) circle(d = 20);
+                } }
             }
-            for (p = posts) translate(p) cylinder(d = 12, h = gap + 1);
-            // fan wall
-            translate([fan_x - 25, h - 3, 1]) cube([50, 3, gap]);
-            for (x = [fan_x - 25, fan_x + 22]) translate([x, h, gap]) rotate([90, 0, -90]) mirror([0, 0, 1])
-                linear_extrude(3) polygon([[0, 0.1], [12, 0.1], [0, -12]]);
+            for (p = posts(w)) translate(p) cylinder(d = 12, h = gap + 1);
+            if (fan) {                                                      // fan wall; a strap passes below
+                translate([fan_x - 25, h - 3, 3.5]) cube([50, 3, gap - 2.5]);
+                for (x = [fan_x - 25, fan_x + 22]) translate([x, h, gap]) rotate([90, 0, -90]) mirror([0, 0, 1])
+                    linear_extrude(3) polygon([[0, 0.1], [12, 0.1], [0, -12]]);
+            }
         }
-        for (p = posts) translate([p[0], p[1], -1]) cylinder(d = 5.6, h = 13); // M4 heat-set insert
-        translate([fan_x, h + 1, 24]) rotate([90, 0, 0]) {
+        for (p = posts(w)) translate([p[0], p[1], -1]) cylinder(d = 5.6, h = 13); // M4 heat-set insert
+        if (fan) translate([fan_x, h + 1, 24]) rotate([90, 0, 0]) {
             difference() {
                 cylinder(d = 38, h = 5);
                 cylinder(d = 12, h = 5);
@@ -137,34 +159,65 @@ module guard() {
     }
 }
 
-// ---- stand-ins for the parts it carries ----
+// ---- stand-ins for the parts they carry ----
 module c(n) { if (only == "" || only == n) color(n) children(); }
-module kraken() translate([kx, ky, t + lift + 0.02]) {
-    c("#30343a") cube([k_w, k_l, k_h]);
-    c("#4a5058") for (i = [0 : 12]) translate([6 + i * 8, 12, k_h]) cube([3, k_l - 24, 0.8]);
-    c("#d8b24a") for (i = [0 : 4]) translate([16 + i * 20, k_l, k_h / 2]) rotate([-90, 0, 0]) cylinder(d = 6.2, h = 10);
-    c("white") translate([k_w / 2, k_l / 2, k_h + 0.8]) linear_extrude(0.4) rotate(90)
-        text("KrakenSDR", size = 8, halign = "center", valign = "center");
+module kraken() translate([kx, up, t + lift + 0.02]) {
+    c("#30343a") { cube([k_l, k_b, k_h - 6]); cube([k_l, 14, k_h]); translate([0, k_b - 14, 0]) cube([k_l, 14, k_h]);
+        for (i = [0 : 10]) translate([0, 17 + i * 7, 0]) cube([k_l, 1.6, k_h]);
+        for (x = [0, 1]) translate([x * k_l, k_b - 1, 0]) mirror([x, 0]) linear_extrude(k_h)
+            polygon([[0, 0], [13.2, 0], [13.2, 1], [8, 5], [5, k_w - k_b + 1], [0, k_w - k_b + 1]]);
+        for (x = [7.35, 169.95], y = [7.85, 96.65]) translate([x, y, -2.4]) cylinder(d = 5.6, h = 3); } // screw heads
+    c("#4a5058") translate([k_l / 2, 52.2, k_h - 8]) { difference() {
+            translate([-20, -20, 0]) cube([40, 40, 10.5]); cylinder(r = 18.5, h = 20); }
+        cylinder(r = 8, h = 9); for (a = [0 : 60 : 300]) rotate(a) translate([5, -2.5, 0]) cube([12.5, 5, 7]);
+        for (a = [45, 135]) rotate(a) translate([-19, -0.8, 11]) cube([38, 1.6, 1.5]);
+        for (r = [9, 15]) translate([0, 0, 11]) difference() { cylinder(r = r, h = 1.5); translate([0, 0, -1]) cylinder(r = r - 1.4, h = 4); } }
+    c("#d8b24a") for (x = sma_x) translate([k_l / 2 + x, k_b - 1, 5.3]) rotate([-90, 0, 0]) cylinder(d = 6.2, h = 9);
+    c("#c8ccd0") for (x = usb_x) translate([k_l / 2 + x - 5.1, -0.4, 2.3]) cube([10.2, 3, 3.7]);
+    c("white") translate([34, 52, k_h]) linear_extrude(0.4) text("KrakenSDR", size = 8, halign = "center", valign = "center");
 }
-module neo5() translate([nx + n_w, ny, t + lift + 0.02]) rotate(90) {
-    c("#222") { cube([n_l, n_w, 5]); translate([1, 1, 5]) cube([n_l - 2, n_w - 2, n_h - 8]); }
-    c("#4a5058") for (i = [0 : 12]) translate([8, 7 + i * 4.8, n_h - 3]) cube([n_l - 30, 2, 3]);
-    c("#c8ccd0") { for (b = [48, 30]) translate([n_l - 1.5, b, 9.6]) cube([3, 14, 16]);
-        translate([n_l - 1.5, 10, 9.6]) cube([3, 16, 13.5]); translate([13, -0.5, 9.6]) cube([9, 3, 3.4]); }
+module neo5() translate([nx, up, t + lift + 0.02]) {
+    c("#222") difference() { translate([1, 0, 0]) cube([n_w - 2, n_l, n_h]); translate([15, -1, n_h - 5]) cube([43, 21, 9]); }
+    c("#222") translate([0, 1, 0]) cube([n_w, n_l - 2, 16]);
+    c("#4a5058") for (i = [0 : 6]) translate([17.5 + i * 6, 0.2, n_h - 8]) cube([2, 19.5, 7]);
+    c("#c8ccd0") { for (x = [48, 30]) translate([x, -1.5, 9.6]) cube([14, 3, 16]);
+        translate([10, -1.5, 9.6]) cube([16, 3, 13.5]); translate([-0.5, n_l - 22, 9.6]) cube([3, 9, 3.4]); }
+    c("white") translate([65, 80, n_h]) rotate(90) linear_extrude(0.4) text("neo", size = 7, halign = "center");
 }
-module straps() c("#d9772b") {
-    for (y = k_strap_y) translate([kx - 5.5, y + 1, t - 1]) difference() {
-        cube([k_w + 11, 25, lift + k_h + 4]); translate([1.8, -1, -1]) cube([k_w + 7.4, 27, lift + k_h + 3.2]); }
-    translate([nx - 3.8, n_strap_y + 1, t - 1]) difference() {
-        cube([n_w + 7.6, 25, lift + n_h + 3]); translate([1.8, -1, -1]) cube([n_w + 4, 27, lift + n_h + 2.2]); }
-}
-module fan() c("#1b1b1b") translate([fan_x, h - 3.02, t + 24]) rotate([90, 0, 0]) difference() {
-    translate([-20, -20, 0]) cube([40, 40, 10]); translate([0, 0, -1]) cylinder(d = 37, h = 12); }
-module kit() { kraken(); neo5(); straps(); fan(); }
+module wrap(x, wd, ht, ys) for (y = ys) translate([x - 2.2, up + y + 1, 0]) {
+    difference() { translate([0, 0, t + 0.6]) cube([wd + 4.4, 25, lift + ht + 1.6]);
+        translate([1.9, -1, t + 2.4]) cube([wd + 0.6, 27, lift + ht - 2]);
+        translate([8.2, -1, 0]) cube([wd - 12, 27, t + lift]); }
+    for (s = [4.6, wd - 2]) translate([s, 0, 1]) cube([1.8, 25, t + 1]); }
+module pi_kit() { neo5(); c("#d9772b") wrap(nx, n_w, n_h, n_strap);
+    c("#1b1b1b") translate([fan_x, h - 3.02, t + 24]) rotate([90, 0, 0]) difference() {
+        translate([-20, -20, 0]) cube([40, 40, 10]); translate([0, 0, -1]) cylinder(d = 37, h = 12); } }
+module kraken_kit() { kraken(); c("#d9772b") wrap(kx, k_l, k_h, k_strap); }
 
-if (part == "plate") plate();
-else if (part == "guard") translate([0, h, gap + guard_t]) rotate([180, 0, 0]) guard();
-else if (part == "clash") intersection() {          // must come out empty
-    union() { plate(); translate([0, 0, t]) guard(); }
-    union() { kraken(); neo5(); fan(); } }
-else { c("#8a8f6a") plate(); kit(); if (part != "open") c("#b9bd9c") translate([0, 0, t]) guard(); }
+// Room that the plugs need: 90-degree ones for the Pi's power and at both ends of the data cable
+module pi_plugs() {
+    translate([nx - 11, up + n_l - 33, t + lift + 7.3]) cube([11, 22, 8]);
+    for (x = [30, 48]) translate([nx + x - 1, up - 17, t + lift + 9.6]) cube([17, 16.9, 8]);
+}
+module kraken_plugs() {
+    for (x = sma_x) translate([kx + k_l / 2 + x, up + k_b + 3, t + lift + 5.3]) rotate([-90, 0, 0]) cylinder(d = 9.3, h = 25);
+    translate([kx + k_l / 2 + usb_x[0] - 6.2, up - 27, t + lift + 0.6]) cube([12.4, 27, 7]);
+    translate([kx + k_l / 2 + usb_x[1] - 6.2, up - 13, t + lift + 0.6]) cube([12.4, 13, 7]);
+}
+
+module flip() translate([0, h, gap + guard_t]) rotate([180, 0, 0]) children();
+if (part == "pi_plate") pi_plate();
+else if (part == "kraken_plate") kraken_plate();
+else if (part == "pi_guard") flip() guard(pw, true);
+else if (part == "kraken_guard") flip() guard(kw);
+else if (part == "pi_clash") intersection() {                               // both must come out empty
+    union() { pi_plate(); translate([0, 0, t]) guard(pw, true); }
+    union() { pi_kit(); pi_plugs(); } }
+else if (part == "kraken_clash") intersection() {
+    union() { kraken_plate(); translate([0, 0, t]) guard(kw); }
+    union() { kraken_kit(); kraken_plugs(); } }
+else {
+    c("#8a8f6a") { pi_plate(); translate([pw + between, 0]) kraken_plate(); }
+    pi_kit(); translate([pw + between, 0]) kraken_kit();
+    if (part != "open") c("#b9bd9c") translate([0, 0, t]) { guard(pw, true); translate([pw + between, 0]) guard(kw); }
+}
