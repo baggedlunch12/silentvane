@@ -14,6 +14,7 @@
 #
 # Needs NetworkManager and systemd: Raspberry Pi OS has both.
 set -euo pipefail
+export LC_ALL=C         # letter ranges and nmcli's answers depend on the language otherwise
 
 NAME=silentvane-field                   # its NetworkManager connection and its service
 SSID=SilentVane
