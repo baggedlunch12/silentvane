@@ -302,8 +302,8 @@ and hold both cases well, as below. The guards, the short cables and the cooling
 
 ![The printed plates, with a Pi 5 and a KrakenSDR strapped in](hardware/ruck_panel_printed.jpg)
 
-- Each panel is a **plate** that holds the case and a **guard** that covers it. The Pi's guard carries a
-  40 mm USB fan. Side by side they take 288 × 162 mm and are 54 mm deep. The largest part is
+- Each panel is a **plate** that holds the case and a **guard** that covers it. The Pi's guard has
+  a place for a 40 mm fan. Side by side they take 288 × 162 mm and are 54 mm deep. The largest part is
   188 × 162 mm; all four print without supports. Use PETG or ASA.
 - The antenna sockets point up and the plugs down. The data cable between the two is a short one,
   USB-A to USB-C with 90° plugs, about 10 cm long; USB 2.0 is enough. The pairs of small slots below the cases are for
@@ -312,8 +312,13 @@ and hold both cases well, as below. The guards, the short cables and the cooling
 - The KrakenSDR's sizes come from KrakenRF's drawings, and its panel fits both its older case and the
   newer one with two horns. The Argon case was measured: 71.25 × 94.65 × 30.25 mm. The 90° plugs may
   stick out up to 19.5 mm.
-- Also needed: eight M4 countersunk bolts (12 mm) and heat-set inserts, four M3 bolts and nuts for the
-  fan, and 25 mm strap.
+- To hold the guards on: eight M4 × 12 mm countersunk bolts (10 mm also works, 16 mm is too long) and
+  eight M4 heat-set inserts, about 8 mm long, for a 5.6 mm hole. Melt them into the ends of the guards'
+  posts with a soldering iron. Also needed: 25 mm strap.
+- The fan is optional: both cases have their own, and this one only clears warm air out of a closed ruck.
+  Add it if the Pi gets close to 80 °C. It is a 40 × 40 × 10 mm, 5 V fan with a USB plug, such as the
+  Noctua NF-A4x10 5V PWM, held by four M3 × 20 mm bolts and lock nuts. Mount it on the inside of the
+  guard's top wall, blowing out.
 - The power bank goes at the bottom of the ruck or in a side pouch. It must give 5 V at 3 A on two
   USB-C ports at once; keep its cables short and thick, so the voltage holds up. Expect about 18–20 W, so 3.5–4
   hours from 24,000 mAh (an estimate, not measured).
