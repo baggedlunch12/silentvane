@@ -1,9 +1,14 @@
-// Base for a KrakenSDR's five magnetic whip antennas, on a camera tripod.
+// Base for a KrakenSDR's five whip antennas, on a camera tripod.
 //
 // The antennas sit in a circle of `radius` (df.py / web.py --size, in metres: 0.1 for 100 mm),
-// ANT0 to ANT4 clockwise seen from above, as the KrakenSDR guide has them. Cover the top with
-// adhesive steel sheet so the magnets hold; a continuous sheet also serves as their ground
-// plane. The rings and numbers on top show where each antenna goes: mark them on the sheet.
+// ANT0 to ANT4 clockwise seen from above, as the KrakenSDR guide has them. The top is covered
+// with one continuous metal sheet: the antennas' ground plane.
+//
+// mount = "magnet": the whips on their magnetic bases, held by adhesive steel sheet. The rings
+//   and numbers on top show where each goes: mark them on the sheet.
+// mount = "sma": no magnetic bases. Five SMA female-female bulkheads go up through the plate,
+//   their nuts on top clamp the sheet (so the cable shield is bonded to it), the whips screw on
+//   top and the cables underneath. Any metal sheet; drill it through the holes.
 //
 // The tripod screw (1/4"-20) goes into a captive hex nut, slid into the hub from the side.
 //
@@ -14,6 +19,7 @@
 // Pieces are laid out for printing: antenna side down, on the bed.
 
 part = "whole";
+mount = "magnet";
 
 radius   = 100;    // antenna circle radius
 magnet_d = 32;     // magnet base diameter of your antennas: measure and set
@@ -31,8 +37,13 @@ cut_y    = -25;    // where the split runs: clear of every antenna
 m4_d     = 4.5;    // M4 clearance
 m4_nut   = 7.4;    // M4 nut across flats, plus clearance
 mark     = 0.6;    // depth of the engraved rings and numbers
+sma_hole = 6.6;    // SMA bulkhead thread, 1/4"-36 (6.35 mm), plus clearance
+sma_land = 2.0;    // plate left at each bulkhead, pocketed from below, so the thread clears
+                   // the plate, the sheet and the nut with room for the whip
+sma_pocket = 22;   // the pocket: room for the bulkhead's flange and the cable's plug
 $fn = 96;
 
+sma = mount == "sma";
 function ant(k) = [radius * sin(72 * k), radius * cos(72 * k)];   // clockwise from ANT0 at +y
 splices = [-45, 45];                                                // x of each splice bar
 splice_len = 60;                                                    // along y, centred on cut_y
@@ -44,7 +55,7 @@ module plate2d() { circle(d = plate_d); }
 // Engraved on top: a ring and number for each antenna, an arrow and notch at ANT0.
 module marks() {
     for (k = [0 : 4]) translate(ant(k)) {
-        difference() { circle(d = magnet_d + 1.6); circle(d = magnet_d); }
+        if (!sma) difference() { circle(d = magnet_d + 1.6); circle(d = magnet_d); }
         // the number sits inward of the ring, upright when read from the centre
         rotate(-72 * k) translate([0, -magnet_d / 2 - 9])
             text(str(k), size = 8, font = "DejaVu Sans:style=Bold", halign = "center", valign = "center");
@@ -64,8 +75,9 @@ module ribs() {
 }
 
 module cable_tie_loops() {
-    // under each antenna, near the rim: a bridge to tie its cable to
-    for (k = [0 : 4]) rotate(-72 * k) translate([0, plate_d / 2 - 12, -6])
+    // under each antenna, a bridge to tie its cable to: near the rim, or inside the
+    // antenna circle when the cable comes down through the plate
+    for (k = [0 : 4]) rotate(-72 * k) translate([0, sma ? radius - 20 : plate_d / 2 - 12, -6])
         difference() {
             translate([-7, -4, 0]) cube([14, 8, 6]);
             translate([-4.5, -5, 0]) cube([9, 10, 3.2]);
@@ -107,6 +119,10 @@ module base(split = false) {
         }
         hub_holes();
         translate([0, 0, plate_t - mark]) linear_extrude(mark + 1) marks();
+        if (sma) for (k = [0 : 4]) translate(ant(k)) {
+            translate([0, 0, -rib_h - 1]) cylinder(d = sma_hole, h = plate_t + rib_h + 2);
+            translate([0, 0, -rib_h - 1]) cylinder(d = sma_pocket, h = rib_h + 1 + plate_t - sma_land);
+        }
         // alignment notch in the rim at ANT0
         translate([0, plate_d / 2 - 4.25, -rib_h - 1]) rotate(45) cube([6, 6, plate_t + rib_h + 2]);
         if (split) {
