@@ -309,6 +309,9 @@ The short data cable and the cooling in a closed ruck have not been checked yet.
 - Each panel is a **plate** that holds the case and a **guard** that covers it. The Pi's guard has
   a place for a 40 mm fan. Side by side they take 288 × 162 mm and are 54 mm deep. The largest part is
   188 × 162 mm; all four print without supports. Use PETG or ASA.
+- Two versions, with everything in the same place: separate panels (`ruck_panel_pi_*.stl` and
+  `ruck_panel_kraken_*.stl`) for a bed of 200 mm or more, which can also go one above the other, or one panel for both
+  (`ruck_panel_both_*.stl`) for a bed of 300 mm or more. The one-piece version has not been printed yet.
 - The antenna sockets point up and the plugs down. The data cable between the two is a short one,
   USB-A to USB-C with 90° plugs, about 10 cm long; USB 2.0 is enough. The pairs of small slots below the cases are for
   cable ties that hold the cables in place. The Pi's power cable needs a 90° USB-C

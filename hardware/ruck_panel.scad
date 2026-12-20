@@ -13,6 +13,7 @@
 // 25 mm straps hold the cases too. They come up through slots under each case and wrap around it.
 //
 // part = "pi_plate", "pi_guard", "kraken_plate", "kraken_guard": laid out for printing, no supports.
+// part = "both_plate", "both_guard": the same two panels joined into one, for a bed of 300 mm or more.
 // part = "view": everything as it goes together; "open": the same without the guards. Not for printing.
 //
 // The KrakenSDR's sizes come from KrakenRF's drawings, and its panel fits both of its cases: the older,
@@ -209,11 +210,23 @@ module kraken_plugs() {
     translate([kx + k_l / 2 + usb_x[1] - 6.2, up - elbow, t + lift + 0.6]) cube([12.4, elbow, 7]);
 }
 
+// The gap between the two panels and the notches at their corners, to make one panel of them
+module joint() difference() {
+    translate([pw - 9, 0]) square([between + 18, h]);
+    offset(-0.2) outline(pw);
+    translate([pw + between, 0]) offset(-0.2) outline(kw);
+}
+module both_plate() { pi_plate(); translate([pw + between, 0]) kraken_plate(); linear_extrude(t + 5) joint(); }
+module both_guard() { guard(pw, true); translate([pw + between, 0]) guard(kw);
+    translate([0, 0, gap]) linear_extrude(guard_t) joint(); }
+
 module flip() translate([0, h, gap + guard_t]) rotate([180, 0, 0]) children();
 if (part == "pi_plate") pi_plate();
 else if (part == "kraken_plate") kraken_plate();
 else if (part == "pi_guard") flip() guard(pw, true);
 else if (part == "kraken_guard") flip() guard(kw);
+else if (part == "both_plate") both_plate();
+else if (part == "both_guard") flip() both_guard();
 else if (part == "pi_clash") intersection() {                               // both must come out empty
     union() { pi_plate(); translate([0, 0, t]) guard(pw, true); }
     union() { pi_kit(); pi_plugs(); } }
