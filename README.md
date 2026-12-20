@@ -297,14 +297,17 @@ matched to packets by time.
 ![The ruck panels, wired](hardware/ruck_panel_wired.png)
 
 `hardware/ruck_panel.scad` (and its STL files) is a pair of 3D-printable panels for the MOLLE webbing
-inside a ruck: one for a Pi 5 in an Argon NEO 5 case, one for the KrakenSDR. They are a design so far:
-nobody has printed them or tried their cooling yet.
+inside a ruck: one for a Pi 5 in an Argon NEO 5 case, one for the KrakenSDR. The plates have been printed
+and hold both cases well, as below. The guards, the short cables and the cooling have not been tried yet.
+
+![The printed plates, with a Pi 5 and a KrakenSDR strapped in](hardware/ruck_panel_printed.jpg)
 
 - Each panel is a **plate** that holds the case and a **guard** that covers it. The Pi's guard carries a
   40 mm USB fan. Side by side they take 288 × 162 mm and are 54 mm deep. The largest part is
   188 × 162 mm; all four print without supports. Use PETG or ASA.
 - The antenna sockets point up and the plugs down. The data cable between the two is a short one,
-  USB-A to USB-C with 90° plugs, about 10 cm long; USB 2.0 is enough. The Pi's power cable needs a 90° USB-C
+  USB-A to USB-C with 90° plugs, about 10 cm long; USB 2.0 is enough. The pairs of small slots below the cases are for
+  cable ties that hold the cables in place. The Pi's power cable needs a 90° USB-C
   adapter.
 - The KrakenSDR's sizes come from KrakenRF's drawings, and its panel fits both its older case and the
   newer one with two horns. The Argon case was measured: 71.25 × 94.65 × 30.25 mm. The 90° plugs may
