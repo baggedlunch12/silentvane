@@ -27,7 +27,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; display: grid
 main > * { min-width: 0; }
 h1 { font-size: 20px; margin: 0; } h2 { font-size: 15px; margin: 0 0 12px; font-weight: 600; }
 .row { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; }
-header.row { align-items: center; justify-content: space-between; }
+header.row { align-items: center; gap: 4px 18px; }
 .status { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--ink2); font-size: 14px; }
 .status b { font-weight: 500; color: var(--ink); }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--s0); }
@@ -67,6 +67,12 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .spec canvas { width: 100%; height: 280px; border: 1px solid var(--grid); image-rendering: pixelated; }
 .spec .y { display: flex; flex-direction: column; justify-content: space-between; text-align: right; }
 .spec .x { grid-column: 2; display: flex; justify-content: space-between; }
+.corner { display: flex; gap: 2px; margin-left: auto; }
+.icon { display: grid; place-items: center; width: 42px; height: 42px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink2); }
+.icon:hover, .icon[aria-current=page] { background: var(--grid); color: var(--ink); }
+.icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+#facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 0 0 12px; }
+#facts dt { color: var(--ink2); font-size: 13px; } #facts dd { margin: 0; font-weight: 600; }
 nav.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
 nav.tabs a { color: var(--ink2); text-decoration: none; padding: 8px 14px; border-radius: 8px; font-size: 14px; display: flex; align-items: center; gap: 6px; }
 nav.tabs a[aria-current=page] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--border); font-weight: 600; }
@@ -99,7 +105,7 @@ a.link { color: var(--s1); }
   nav.tabs a[aria-current=page] { box-shadow: none; background: var(--page); color: var(--accent); }
   nav.tabs a .count { display: none; }
   nav.tabs svg { width: 22px; height: 22px; }
-  .status { font-size: 13px; gap: 2px 12px; }
+  .status { order: 3; flex: 1 0 100%; font-size: 14px; gap: 2px 14px; }
 }
 </style>
 </head>
@@ -108,6 +114,10 @@ a.link { color: var(--s1); }
   <header class="row">
     <h1>SilentVane</h1>
     <div class="status" id="status" role="status"></div>
+    <div class="corner">
+      <a class="icon" href="#system" data-go="system" aria-label="System" title="System"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1"/></svg></a>
+      <button class="icon" id="off" aria-label="Shut down" title="Shut down" hidden><svg viewBox="0 0 24 24"><path d="M12 3v8.5M6.6 6.6a7.7 7.7 0 1 0 10.8 0"/></svg></button>
+    </div>
   </header>
   <nav class="tabs" id="tabs" aria-label="Sections">
     <a href="#overview" data-go="overview"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Overview</a>
@@ -119,25 +129,29 @@ a.link { color: var(--s1); }
   </nav>
   <div class="card banner" id="hot" role="alert" style="border-left-color:var(--bad)" hidden></div>
   <div class="card banner" id="clockOff" role="alert" style="border-left-color:var(--bad)" hidden></div>
-  <div class="card banner" id="offNote" role="alert" hidden></div>
-  <div class="card banner" id="demo" hidden>These are simulated signals, not real ones. Run <code>./web.py</code> without <code>--demo</code> to use the radio.</div>
+  <div class="card banner" id="demo" hidden>Demo: simulated signals.</div>
 
   <section class="card" aria-label="Controls" data-tab="overview">
     <form class="row" id="controls">
-      <label class="f">What to do
-        <select id="mode"><option value="survey">Sweep a range</option><option value="monitor">Listen to one band nonstop</option></select></label>
+      <label class="f">Mode
+        <select id="mode"><option value="survey">Sweep</option><option value="monitor">Monitor</option></select></label>
       <label class="f" data-for="survey">Range <select id="range"></select></label>
       <label class="f" data-for="survey" id="customBox" hidden>MHz, low-high <input id="custom" placeholder="420-450" size="10"></label>
-      <label class="c" data-for="survey"><input type="checkbox" id="fast" checked> Fast (misses the weakest LoRa)</label>
+      <label class="c" data-for="survey"><input type="checkbox" id="fast" checked> Fast</label>
       <label class="f" data-for="monitor" hidden>Band <select id="band"></select></label>
       <label class="f">Gain, dB <input type="number" id="gain" min="0" max="76" value="50"></label>
       <button class="primary" id="go">Start</button>
     </form>
     <p class="note" id="message" role="alert"></p>
-    <label class="c" style="margin-top:12px"><input type="checkbox" id="atak"> Show in ATAK</label>
-    <p class="note" id="atakNote" hidden>Nodes that report a position, and bearings from Planchette, appear on the map of every ATAK on this network, without a plugin.</p>
-    <p id="offBox" style="margin:12px 0 0" hidden><button type="button" id="off">Shut down the Pi</button></p>
-    <details style="margin-top:12px"><summary>Activity log</summary><pre id="log">Nothing yet.</pre></details>
+  </section>
+
+  <section class="card" data-tab="system" hidden>
+    <dl id="facts"></dl>
+    <label class="c"><input type="checkbox" id="atak"> ATAK feed</label>
+  </section>
+  <section class="card" data-tab="system" hidden>
+    <h2>Log</h2>
+    <pre id="log" style="max-height:none"></pre>
   </section>
 
   <section class="card" id="liveCard" data-tab="overview">
@@ -158,21 +172,20 @@ a.link { color: var(--s1); }
   <section class="tiles" id="tiles" data-tab="overview"></section>
 
   <section class="card" data-tab="overview">
-    <h2>Signals by time and frequency</h2>
+    <h2>Signals</h2>
     <div class="legend" id="legend"></div>
     <div id="plot"><div id="tip" hidden></div></div>
   </section>
 
   <section class="card" data-tab="messages">
     <h2>Messages</h2>
-    <p class="note" style="margin:0 0 6px">Decoded packets with something to read: text, positions, names, telemetry. <span class="badge ok">verified</span> means a key or signature proved it; channels with a known key are read, direct messages and other people's private channels are not. <span id="contentsOff"></span></p>
-    <label class="c"><input type="checkbox" id="routine"> Also show routine packets (telemetry, routing, acks)</label>
+    <p class="note" style="margin:0 0 6px" id="contentsOff"></p>
+    <label class="c"><input type="checkbox" id="routine"> Telemetry, routing, acks</label>
     <div class="feed" id="feed"></div>
   </section>
 
   <section class="card" data-tab="nodes">
     <h2>Nodes heard</h2>
-    <p class="note" style="margin:0 0 10px">From every decoded packet. “Direct” counts packets heard straight from the node: a repeated packet has the strength, and the direction, of the node that repeated it. Find starts direction finding on the node's channel and follows only its packets.</p>
     <div class="scroll"><table id="nodes"></table></div>
   </section>
 
@@ -183,7 +196,7 @@ a.link { color: var(--s1); }
 
   <section class="card" data-tab="other">
     <h2>Other signals</h2>
-    <p class="note" style="margin:0 0 10px">Open a recording, then say what it is. Your labels will train the signal classifier. <span id="labelled"></span></p>
+    <p class="note" style="margin:0 0 10px" id="labelled"></p>
     <div class="scroll"><table id="bursts"></table></div>
   </section>
 </main>
@@ -192,8 +205,8 @@ a.link { color: var(--s1); }
   <div class="row" style="justify-content:space-between;align-items:center"><h2 id="detailTitle" style="margin:0"></h2><button id="close">Close</button></div>
   <p class="note" id="detailText"></p>
   <div class="spec" id="spec" style="margin-top:12px"><div class="y" id="specY"></div><canvas id="canvas" role="img" aria-label="Spectrogram: frequency over time"></canvas><div class="x" id="specX"></div></div>
-  <div class="row" id="labelBox" style="margin-top:14px"><label class="f">What is it? <select id="detailLabel"></select></label><button id="next">Next unlabelled</button></div>
-  <p style="margin:14px 0 0"><a id="find" style="color:var(--s1)">Find where this comes from</a></p>
+  <div class="row" id="labelBox" style="margin-top:14px"><label class="f">Label <select id="detailLabel"></select></label><button id="next">Next unlabelled</button></div>
+  <p style="margin:14px 0 0"><a id="find" style="color:var(--s1)">DF</a></p>
 </dialog>
 
 <script>
@@ -216,13 +229,14 @@ const mapLink = pos => el("a", { className: "link", href: `https://www.openstree
 const READ = ["text", "position", "node info", "advert", "channel message", "waypoint", "map report", "traceroute", "neighbour info", "direct message"];
 const ago = t => { const s = Math.max(0, (Date.now() - new Date(t)) / 1000); return s < 90 ? `${Math.round(s)} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
 let status = null, data = null, shown = null, groupChosen = false, nodeList = [], clockSent = false;
-let off = null;                                     // once told to shut down: when, and when it last answered
-const TABS = ["overview", "messages", "nodes", "packets", "other"];
+let off = null, offFailed = false;                  // off, once told to shut down: when, and when it last answered
+const offText = () => Date.now() - off.at > 20000 && Date.now() - off.seen > 8000 ? "Off" : "Shutting down…";
+const item = (cls, text) => el("span", {}, el("i", { className: "dot " + cls }), text);
+const TABS = ["overview", "messages", "nodes", "packets", "other", "system"];
 function showTab() {
   const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview";
   for (const e of document.querySelectorAll("[data-tab]")) e.hidden = !e.dataset.tab.split(" ").includes(tab);
-  for (const a of document.querySelectorAll("#tabs a[data-go]")) a.toggleAttribute("aria-current", a.dataset.go === tab) || a.removeAttribute("aria-current");
-  for (const a of document.querySelectorAll("#tabs a[data-go]")) if (a.dataset.go === tab) a.setAttribute("aria-current", "page");
+  for (const a of document.querySelectorAll("a[data-go]")) a.dataset.go === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   if (data) render();
 }
 addEventListener("hashchange", showTab);
@@ -243,13 +257,11 @@ function fill(select, options, keep = select.value) {
 async function loadStatus() {
   let s;
   try { s = await api("/api/status"); }
-  catch { $("status").replaceChildren(el("span", {}, el("i", { className: "dot " + (off ? "" : "bad") }), off ? "Shut down" : "Can't reach the Pi")); return; }
+  catch { $("status").replaceChildren(item(off ? "" : "bad", off ? offText() : "Offline")); return; }
   if (off) {
     const now = Date.now(), back = now - off.seen > 15000;      // silent for that long, it was off: this is its next start
-    if (back) $("offNote").hidden = true;
-    else if (now - off.at > 40000) $("offNote").textContent = "The Pi is still on: it did not shut down. Try again, or use its power button.";
     off.seen = now;
-    if (back || now - off.at > 40000) off = null;
+    if (back || now - off.at > 40000) { offFailed = !back; off = null; }
   }
   if (!status) {
     fill($("range"), [...Object.entries(s.ranges).map(([k, r]) => [k, `${r[0]}–${r[1]} MHz`]), ["custom", "Other…"]], "915");
@@ -260,27 +272,27 @@ async function loadStatus() {
   status = s;
   $("demo").hidden = !s.demo;
   $("hot").hidden = !(s.temp_c >= 80);
-  $("hot").textContent = `The Pi is at ${Math.round(s.temp_c)} °C and will slow down to cool off, which can cost packets. Give it more air or let it cool.`;
+  $("hot").textContent = `${Math.round(s.temp_c)} °C: throttling, packets may drop.`;
   if (s.clock_ok === false && !clockSent && Math.abs(Date.now() - s.now) > 2000) {      // no internet: lend it ours
     clockSent = true;
-    const off = Math.round(Math.abs(Date.now() - s.now) / 60000);
+    const late = Math.round(Math.abs(Date.now() - s.now) / 60000);
     api("/api/clock", { now: Date.now() }).then(() => setTimeout(loadData, 5000), () => {
-      $("clockOff").textContent = `The Pi's clock is off by about ${off || 1} min, so the times here are wrong. It sets itself when the Pi is on the internet.`;
+      $("clockOff").textContent = `Clock off by about ${late || 1} min: times here are wrong until the Pi is online.`;
       $("clockOff").hidden = false;
     });
   }
-  $("atak").checked = s.atak; $("atakNote").hidden = !s.atak;
-  $("offBox").hidden = !s.can_shut_down; $("off").disabled = !!off;
+  $("atak").checked = s.atak; $("off").hidden = !s.can_shut_down; $("off").disabled = !!off;
   // In the Android app: keep lending the phone's GPS and compass while ATAK is in front.
   if (window.LoraApp && LoraApp.background) LoraApp.background(s.atak, localStorage.getItem("compass") === "1");
-  $("contentsOff").textContent = s.contents === false ? "Reading contents is turned off in data/keys.json: only headers are shown." : "";
-  const item = (cls, text) => el("span", {}, el("i", { className: "dot " + cls }), text);
-  const hot = s.temp_c >= 80;
-  $("status").replaceChildren(
-    item(s.running ? "good" : "", s.running ? `Running: ${s.mode}` : "Stopped"),
-    item(s.radio ? "good" : "warn", s.radio ? `${s.radio_name} connected` : `No ${s.radio_name} on USB`),
-    ...(s.temp_c ? [item(hot ? "bad" : "good", `Pi ${Math.round(s.temp_c)} °C${hot ? ", too hot" : ""}`)] : []),
-    el("span", {}, `${Math.round(s.free_gb)} GB free`));
+  $("contentsOff").textContent = s.contents === false ? "Headers only: contents are off in keys.json" : "";
+  const hot = s.temp_c >= 80, temp = `${Math.round(s.temp_c)} °C`, mode = s.mode || "";
+  $("status").replaceChildren(...(off ? [item("warn", offText())] : [
+    ...(offFailed ? [item("bad", "Shutdown failed")] : []),
+    item(s.running ? "good" : "", s.running ? mode[0].toUpperCase() + mode.slice(1) : "Idle"),
+    ...(s.radio ? [] : [item("warn", `No ${s.radio_name}`)]),
+    ...(s.temp_c ? [item(hot ? "bad" : "good", temp)] : [])]));
+  $("facts").replaceChildren(...[["Radio", s.radio ? s.radio_name : `${s.radio_name}, not found`], ["Temperature", s.temp_c ? temp : "–"],
+    ["Storage free", `${Math.round(s.free_gb)} GB`], ["Clock", s.clock_ok === false ? "Not set" : "OK"]].map(([k, v]) => el("div", {}, el("dt", {}, k), el("dd", {}, v))));
   if ($("gain").max != s.gain_max) {            // the KrakenSDR goes up to 49.6 dB, the B205mini 76
     $("gain").max = s.gain_max;
     if (+$("gain").value > s.gain_max) $("gain").value = Math.min(40, s.gain_max);
@@ -319,9 +331,9 @@ function tiles(lora, bursts, filtered) {
   const best = lora.reduce((m, p) => Math.max(m, p.snr_db), -Infinity);
   const channels = new Set(lora.map(p => `${Math.round(p.freq_hz / 25e3)}/${p.sf}/${Math.round(p.bw / 1e3)}`)).size;
   $("tiles").replaceChildren(...[
-    ["LoRa packets", total(lora, data.lora_total)], ["Distinct LoRa channels", channels || "–"],
-    ["Strongest LoRa, SNR", lora.length ? `${best.toFixed(1)} dB` : "–"],
-    ["Last LoRa packet", lora.length ? ago(lora[0].time) : "–"], ["Other signals", bursts.length === data.bursts.length ? data.burst_total.toLocaleString() : bursts.length.toLocaleString() + (data.bursts.length < data.burst_total ? "+" : "")]
+    ["LoRa packets", total(lora, data.lora_total)], ["LoRa channels", channels || "–"],
+    ["Best SNR", lora.length ? `${best.toFixed(1)} dB` : "–"],
+    ["Last packet", lora.length ? ago(lora[0].time) : "–"], ["Other signals", bursts.length === data.bursts.length ? data.burst_total.toLocaleString() : bursts.length.toLocaleString() + (data.bursts.length < data.burst_total ? "+" : "")]
   ].map(([k, v]) => el("div", { className: "card tile" }, el("span", {}, k), el("strong", {}, v))));
 }
 
@@ -336,7 +348,7 @@ function plot(lora, bursts) {
   const present = NETS.filter(n => lora.some(p => p.network === n[0]));
   $("legend").replaceChildren(...present.map(n => { const d = el("i", { className: "dot" }); d.style.background = `var(${n[1]})`; return el("span", {}, d, n[0]); }),
     ...(bursts.length ? [el("span", {}, el("i", { className: "dot small" }), `Other signals, not LoRa${data.bursts.length < data.burst_total ? " (latest 500)" : ""}`)] : []));
-  if (!lora.length && !bursts.length) { box.prepend(el("div", { className: "empty" }, "No signals for these filters yet.")); return; }
+  if (!lora.length && !bursts.length) { box.prepend(el("div", { className: "empty" }, "No signals")); return; }
   const all = [...lora.map(p => ["lora", p]), ...bursts.map(p => ["burst", p])];
   const W = box.clientWidth, H = 300, L = 62, R = 14, T = 24, B = 28;
   const times = all.map(([, p]) => +new Date(p.time)), freqs = all.map(([, p]) => p.freq_hz / 1e6);
@@ -383,11 +395,11 @@ function tables(lora, bursts) {
   table("lora", [["Time"], ["MHz", 1], ["Network"], ["From"], ["Contents"], ["Hops"], ["SF", 1], ["kHz", 1], ["SNR, dB", 1], ["Airtime, ms", 1], [""]],
     lora.slice(0, 300).map(p => { const d = el("i", { className: "dot" }); d.style.background = color(p.network);
       return [clock(p.time), mhz(p.freq_hz), el("span", {}, d, p.protocol || p.network), who(p.node), el("span", { className: "" }, p.summary || (p.protocol ? "" : "not decoded")), hopsOf(p), p.sf, khz(p.bw), p.snr_db.toFixed(1), p.airtime_ms == null ? null : Math.round(p.airtime_ms), view("lora", p)]; }),
-    bursts.length ? "No LoRa packets yet. Other signals are in the Other tab." : "No LoRa packets for these filters yet.");
+    bursts.length ? "No LoRa packets, only other signals" : "No LoRa packets");
   for (const td of $("lora").querySelectorAll("tbody td:nth-child(5)")) td.className = "wide";
   table("bursts", [["Time"], ["MHz", 1], ["Width, kHz", 1], ["Length, ms", 1], ["SNR, dB", 1], ["Label"], [""]],
     bursts.slice(0, 300).map(b => [clock(b.time), mhz(b.freq_hz), khz(b.bw_hz), b.continuous ? "always on" : b.duration_ms.toFixed(1), b.snr_db.toFixed(1), b.label, b.recorded ? view("burst", b) : "not kept"]),
-    "No other signals for these filters yet. Only sweeps record them.");
+    "No other signals. Only sweeps record them.");
 }
 
 function feed() {
@@ -395,7 +407,7 @@ function feed() {
   const list = all.filter(p => routine || READ.some(k => p.kind.startsWith(k)));
   $("nMessages").textContent = list.length ? list.length : "";
   if ($("feed").contains(document.activeElement)) return;
-  if (!list.length) { $("feed").replaceChildren(el("div", { className: "empty" }, all.length ? "Only routine packets so far. Tick the box above to see them." : "Nothing decoded yet. Messages appear here as packets are heard.")); return; }
+  if (!list.length) { $("feed").replaceChildren(el("div", { className: "empty" }, all.length ? "Only telemetry, routing and acks" : "No messages")); return; }
   $("feed").replaceChildren(...list.slice(0, 200).map(p => {
     const what = p.text != null ? el("span", {}, `“${p.text}”`) : p.position ? el("span", {}, `${p.kind}: `, mapLink(p.position)) : el("span", {}, p.summary || p.kind);
     return el("div", { className: "msg" },
@@ -409,12 +421,12 @@ function feed() {
 
 function nodes() {
   $("nNodes").textContent = nodeList.length || "";
-  const find = n => el("a", { className: "link", href: "/df?" + new URLSearchParams({ freq: mhz(n.freq_hz), bw: khz(n.bw), sf: n.sf, node: n.node }) }, "Find");
-  table("nodes", [["Name"], ["ID"], ["Network"], ["Last heard"], ["Packets", 1], ["Direct", 1], ["Best direct SNR, dB", 1], ["Battery", 1], ["Says it is at"], [""]],
+  const find = n => el("a", { className: "link", href: "/df?" + new URLSearchParams({ freq: mhz(n.freq_hz), bw: khz(n.bw), sf: n.sf, node: n.node }) }, "DF");
+  table("nodes", [["Name"], ["ID"], ["Network"], ["Last heard"], ["Packets", 1], ["Direct", 1], ["Best direct SNR, dB", 1], ["Battery", 1], ["Reported position"], [""]],
     nodeList.map(n => [n.name ? `${n.name}${n.short_name ? ` (${n.short_name})` : ""}` : null, n.node, n.protocol, ago(n.last), n.packets, n.direct,
       n.best_snr == null ? null : n.best_snr.toFixed(1), n.battery == null ? null : (n.battery > 100 ? "powered" : n.battery + "%"),
       n.position ? mapLink(n.position) : null, n.freq_hz && n.sf ? find(n) : null]),
-    "No nodes yet. They appear once their packets are decoded.");
+    "No nodes");
 }
 
 async function open(kind, row) {
@@ -436,7 +448,7 @@ async function open(kind, row) {
   ctx.putImageData(img, 0, 0);
   const lab = f => el("span", {}, (f / 1e6).toFixed(3));
   $("specY").replaceChildren(lab(s.freq_hz + s.span_hz / 2), lab(s.freq_hz), lab(s.freq_hz - s.span_hz / 2));
-  $("specX").replaceChildren(el("span", {}, "0 ms"), el("span", {}, `Frequency in MHz over time; stronger parts stand out more (${s.range_db} dB range)`), el("span", {}, `${s.ms.toFixed(0)} ms`));
+  $("specX").replaceChildren(el("span", {}, "0 ms"), el("span", {}, `MHz, ${s.range_db} dB range`), el("span", {}, `${s.ms.toFixed(0)} ms`));
   $("spec").style.visibility = "";
 }
 
@@ -449,8 +461,8 @@ async function loadSpectrum() {
     let r = await api("/api/spectrum?after=" + (spec ? spec.n : 0));
     if (spec && r.since !== spec.since) { spec = null; r = await api("/api/spectrum?after=0"); }
     if (r.spectra.length) addSpectra(r);
-    $("liveNote").textContent = status.demo ? "Not available in the demo." : !spec ? (status.running ? "Waiting for the first samples…" : "Press Start to see it.") : status.running ? "" : "Stopped; this is the last picture.";
-  } catch (e) { $("liveNote").textContent = e.message === "not found" ? "Restart web.py on the Pi to turn this on." : "Can't load it right now."; }
+    $("liveNote").textContent = status.demo ? "Not in the demo" : status.running ? (spec ? "" : "Waiting…") : "Stopped";
+  } catch { $("liveNote").textContent = "No data"; }
   specBusy = false;
 }
 function addSpectra(r) {
@@ -496,7 +508,7 @@ function drawSpectrum() {
   const x = f => L + (f - spec.low) / (spec.high - spec.low) * (W - L - R), y = d => T + (hi - Math.max(lo, d)) / (hi - lo) * (H - T - B);
   s.setAttribute("viewBox", `0 0 ${W} ${H}`); s.replaceChildren();
   for (const d of ticks(lo, hi, 4)[0]) s.append(svg("line", { x1: L, x2: W - R, y1: y(d), y2: y(d), stroke: "var(--grid)" }), svg("text", { x: L - 8, y: y(d) + 4, "text-anchor": "end" }, d));
-  s.append(svg("text", { x: 2, y: T + 4 }, "dB"));
+  s.append(svg("text", { x: 2, y: T + 4 }, "dBFS"));
   const [fs, places] = ticks(spec.low / 1e6, spec.high / 1e6, Math.max(2, Math.floor(W / 140)));
   for (const f of fs) s.append(svg("line", { x1: x(f * 1e6), x2: x(f * 1e6), y1: H - B, y2: H - B + 4, stroke: "var(--axis)" }), svg("text", { x: Math.min(x(f * 1e6), W - 30), y: H - 6, "text-anchor": "middle" }, f.toFixed(places)));
   s.append(svg("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: "var(--axis)" }));
@@ -522,7 +534,7 @@ function drawSpectrum() {
   rows.forEach((r, k) => r.v.forEach((v, i) => { if (v) shade(img.data, 4 * (k * COLS + i), (v - low) / (high - low), ramp); }));
   ctx.putImageData(img, 0, 0);
   const span = rows.length ? spec.t - rows[rows.length - 1].t : 0, took = span < 100 ? `${Math.round(span)} seconds` : `${Math.round(span / 60)} minutes`;
-  $("fallNote").textContent = `Waterfall of the peaks, newest at the top; stronger signals stand out more. ${spec.sweep ? `One line per sweep, ${rows.length} so far.` : `It covers the last ${took}.`} 0 dB is the most the radio can take. A thin line exactly in the middle of ${spec.sweep ? "each step" : "the band"} comes from the radio itself.`;
+  $("fallNote").textContent = `Newest at the top, ${spec.sweep ? `${rows.length} sweeps` : took}`;
 }
 const ramps = () => matchMedia("(prefers-color-scheme: dark)").matches ? [[25,25,25],[14,61,126],[37,125,224],[204,227,253]] : [[255,255,255],[182,213,248],[37,125,224],[14,61,126]];
 function shade(data, at, level, ramp) {              // level 0..1
@@ -557,13 +569,9 @@ $("controls").onsubmit = async e => {
   $("go").disabled = false; loadStatus();
 };
 $("off").onclick = async () => {
-  if (!confirm("Shut down the Pi? To start it again, unplug it and plug it back in.")) return;
-  try { await api("/api/shutdown", {}); } catch (err) { $("message").textContent = err.message; return; }
-  off = { at: Date.now(), seen: Date.now() };
-  $("off").disabled = true;
-  $("offNote").textContent = `The Pi is shutting down. Wait 15 seconds, then unplug it${status.radio_name === "KrakenSDR" ? " and the KrakenSDR, which otherwise keeps running" : ""}. It starts again when you plug it in.`;
-  $("offNote").hidden = false;
-  scrollTo(0, 0);
+  if (!confirm("Shut down?")) return;
+  try { await api("/api/shutdown", {}); off = { at: Date.now(), seen: Date.now() }; offFailed = false; } catch { offFailed = true; }
+  loadStatus();
 };
 $("atak").onchange = async e => {
   try { await api("/api/atak", { on: e.target.checked }); } catch (err) { $("message").textContent = err.message; }

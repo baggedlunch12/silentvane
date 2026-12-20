@@ -183,13 +183,13 @@ Try it at home with `silentvane field now`, and go back with `silentvane field h
 Pi. `silentvane field off` undoes it all. The Pi's Wi-Fi can be seen by anyone near, unlike the radio, which
 only listens. Without internet, links to OpenStreetMap do not open; Planchette's own map needs none.
 
-Before cutting the power, press **Shut down the Pi** on the Overview tab (it is there only in field mode) or the Pi's
-own power button, and wait 15 seconds: this protects the card. The KrakenSDR has its own power cable and runs until
+Before cutting the power, tap the power icon at the top right (shown in field mode) or press the Pi's
+own power button, and wait until the page says Off: this protects the card. The KrakenSDR has its own power cable and runs until
 you unplug it. The Pi starts again when you plug it back in.
 
 ## ATAK
 
-SilentVane can draw on the map of ATAK, with no plugin to install. Tick **Show in ATAK** on the Overview or Planchette tab, and
+SilentVane can draw on the map of ATAK, with no plugin to install. Tick **ATAK feed** on the System (gear icon) or Planchette tab, and
 every phone on the same network with ATAK open shows:
 
 - **nodes that report a position**, with their name, when they were last heard, and how far off the position may be
@@ -199,8 +199,8 @@ every phone on the same network with ATAK open shows:
 - **where saved bearings cross**, with a circle the transmitter is probably in.
 
 A line needs two things besides a bearing: where you are, and which way the antennas face. The Android app gives both:
-on the Planchette tab (which has the same tick box) switch on "Phone compass", then open ATAK. The app goes on in the
-background, with a notification to stop it, as long as "Show in ATAK" is ticked. Without a compass the line is yellow
+on the Planchette tab (which has the same tick box) switch on the compass, then open ATAK. The app goes on in the
+background, with a notification to stop it, as long as "ATAK feed" is ticked. Without a compass the line is yellow
 instead of red, and its name says which way it assumes the antennas face: north, or what you set on the Planchette tab.
 A line stays for ten minutes, or until the next bearing.
 
@@ -218,8 +218,9 @@ the examples published with ATAK's source.
 
 While it collects, the page shows a live spectrum and waterfall. Its tabs: **Overview** (controls,
 spectrum, signals over time), **Messages** (what decoded packets say), **Nodes** (every node heard,
-its name, battery and reported position, and a **Find** link that starts direction finding on it),
-**Packets**, **Other** signals, and **Planchette** (direction finding). On a phone the tabs sit along
+its name, battery and reported position, and a **DF** link that starts direction finding on it),
+**Packets**, **Other** signals, and **Planchette** (direction finding). The gear opens **System** (radio,
+temperature, storage, ATAK feed, log). On a phone the tabs sit along
 the bottom. "Add to Home screen" (or Chrome's "Install") opens it like an app.
 
 ### Android app
@@ -271,7 +272,7 @@ Save a bearing, then save another from a different place to get a location on th
   a 10 cm radius suits 900 MHz. All five cables must be the same length, within a centimetre.
 - **Turning**: every packet measures the direction again, so the line is right when it is heard. For
   it to follow you between packets, something must sense the turn: in the Android app, switch on
-  **Phone compass** and fix the phone so it turns with the plate (flat with its top edge forward, or
+  **Compass** and fix the phone so it turns with the plate (flat with its top edge forward, or
   upright with its back forward). Browsers do not give a page the compass over plain http.
 - **Saving without a compass**: type which way you are facing beside **Save bearing**.
 - **Calibration**: the KrakenSDR's noise source, switched on for about half a second, lines the
@@ -287,7 +288,7 @@ Save a bearing, then save another from a different place to get a location on th
   bearings far from the rest, mostly reflections, are left out.
 - A Pi 4 keeps up with five channels at 1 MS/s (about 40% of its time).
 - Each packet is decoded once it ends, and its bearing is labelled with the node that transmitted
-  that copy: the sender if heard directly, otherwise the relay. A node's **Find** link uses only
+  that copy: the sender if heard directly, otherwise the relay. A node's **DF** link uses only
   that node's bearings.
 - Bearings under 5 dB quality are drawn faint and never used for the line or for saving.
 

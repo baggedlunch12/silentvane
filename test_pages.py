@@ -42,30 +42,32 @@ class Pages(unittest.TestCase):
         self.assertIn("off by about 15 min", text)
 
     def test_shut_down(self):
-        page = (HERE / "web.html").read_text()
-        click = re.search(r'\$\("off"\)\.onclick = .*?\n};\n', page, re.S).group()
-        look = re.search(r"  catch \{ \$\(\"status\"\).*?\n  if \(off\) \{.*?\n  }\n", page, re.S).group()
-        js = """const ids = {}, $ = i => ids[i] ??= { hidden: true, textContent: "", replaceChildren(e) { this.textContent = e; } };
-            const el = (t, p, ...k) => k.at(-1), scrollTo = () => {}, status = { radio_name: "KrakenSDR" };
-            let off = null, yes = false, up = true, sent = [], now = 1e12; Date.now = () => now;
-            const confirm = () => yes, api = async (p, b) => { if (!up) throw "gone"; if (b) sent.push(p); return {}; };
-            async function look() { let s; try { s = await api("/api/status"); }\n""" + look + "}\n" + click + """
-            const at = async s => { now += s * 1000; await look(); return [$("offNote").hidden, $("offNote").textContent]; };
-            (async () => {
-              await $("off").onclick(); const refused = sent.length; yes = true;
-              await $("off").onclick(); const said = await at(3);
-              up = false; await at(9); const gone = $("status").textContent; await at(60);
-              up = true; const next = await at(30), forgot = off;
-              await $("off").onclick(); let stuck; for (let i = 0; i < 15; i++) stuck = await at(3);
-              console.log(JSON.stringify({ refused, sent, said, gone, next: next[0], forgot, stuck }));
-            })();"""
-        got = subprocess.run(["node", "-e", js], capture_output=True, text=True)
-        out = json.loads(got.stdout or got.stderr)
-        self.assertEqual((out["refused"], out["sent"]), (0, ["/api/shutdown"] * 2))
-        self.assertEqual(out["said"][0], False)
-        self.assertIn("Wait 15 seconds, then unplug it and the KrakenSDR", out["said"][1])
-        self.assertEqual((out["gone"], out["next"], out["forgot"]), ("Shut down", True, None))      # on again later
-        self.assertIn("still on", out["stuck"][1])
+        """Asks first, then says when it is off; both pages, through the next start and a failure."""
+        for page, where, gone in (("web.html", "status", "Offline"), ("df.html", "offNote", "")):
+            text = (HERE / page).read_text()
+            click = re.search(r'\$\("off"\)\.onclick = .*?\n};\n', text, re.S).group()
+            says = re.search(r"const offText = .*?\n", text).group()
+            look = re.search(r'catch \{ (?:\$\("status"\)|if \(!off\) fail).*?\n  if \(off\) \{.*?\n  }\n', text, re.S).group()
+            show = '$("status").textContent = off ? offText() : offFailed ? "Shutdown failed" : "Idle";' if page == "web.html" else ""
+            js = """const ids = {}, $ = i => ids[i] ??= { textContent: "", replaceChildren(e) { this.textContent = e; } }, fail = () => {};
+                const item = (c, t) => t; let off = null, offFailed = false, yes = false, up = true, sent = [], now = 1e12; Date.now = () => now;
+                const confirm = () => yes, api = async (p, b) => { if (!up) throw "gone"; if (b) sent.push(p); return {}; };\n""" + says + """
+                async function look() { let s; try { s = await api("/api/status"); }\n""" + look + show + """}
+                const loadStatus = look, poll = look;\n""" + click + """
+                const at = async s => { now += s * 1000; await look(); return $("%s").textContent; };
+                (async () => {
+                  await $("off").onclick(); const refused = sent.length; yes = true;
+                  await $("off").onclick(); const said = [await at(3)];
+                  up = false; said.push(await at(3), await at(18)); up = true; said.push(await at(60));
+                  await $("off").onclick(); let stuck; for (let i = 0; i < 15; i++) stuck = await at(3);
+                  up = false; off = null; $("%s").textContent = ""; const lost = await at(3);
+                  console.log(JSON.stringify({ refused, sent, said, stuck, lost }));
+                })();""" % (where, where)
+            got = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+            out = json.loads(got.stdout or got.stderr)
+            self.assertEqual((out["refused"], out["sent"]), (0, ["/api/shutdown"] * 2))
+            self.assertEqual(out["said"], ["Shutting down…", "Shutting down…", "Off", "Idle" if page == "web.html" else ""])
+            self.assertEqual((out["stuck"], out["lost"]), ("Shutdown failed", gone))
 
     def test_keeps_feeding_atak(self):
         """Both pages tell the app whether to go on while ATAK is in front, and with the compass or not."""
@@ -106,11 +108,11 @@ class Pages(unittest.TestCase):
             self.assertEqual(now["following"], "906.875 MHz, 250 kHz, SF11")
             self.assertRegex(now["turn"], r"^(\d+° (left|right)|Straight ahead|Behind you)$")
             self.assertRegex(now["note"], r"^LOB \d{3}° relative, \d{3}° true \([NESW]+\), heard \d+ s ago$")
-            self.assertEqual("Fix this phone" in now["turnNote"], bool(phone))
+            self.assertEqual("Mount the phone" in now["turnNote"], bool(phone))
             self.assertEqual(out["saved"]["rows"], 2)             # the heading row and the bearing
             self.assertEqual(out["atak"][:2], [[False, ""], [True, ""]])
             self.assertEqual(out["atak"][2][0], True)
-            self.assertRegex(out["atak"][2][1], "yellow and assumes you face 090° true. " + ("Switch on the phone" if phone else "Set which way"))
+            self.assertEqual(out["atak"][2][1], "ATAK: no compass, line assumes 090° true")
 
     def test_turning_an_antenna(self):
         out = self.run_df(radio="rtlsdr")

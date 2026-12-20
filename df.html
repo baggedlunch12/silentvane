@@ -33,6 +33,11 @@ button { cursor: pointer; } button:disabled { opacity: .45; cursor: default; }
 .banner { border-left: 4px solid var(--warn); } .alert { color: var(--ink); border-left: 4px solid var(--bad); padding-left: 10px; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--ink2); }
 .dot.good { background: var(--good); } .dot.warn { background: var(--warn); }
+.corner { display: flex; gap: 2px; margin-left: auto; }
+.icon { display: grid; place-items: center; width: 42px; height: 42px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink2); }
+.icon:hover, .icon[aria-current=page] { background: var(--grid); color: var(--ink); }
+.icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+h1 a { text-decoration: none; }
 .strength { display: flex; align-items: baseline; gap: 10px; } .strength strong { font-size: 40px; line-height: 1.05; font-weight: 600; } .strength span { color: var(--ink2); }
 .bar { height: 14px; border-radius: 6px; background: var(--grid); overflow: hidden; margin: 6px 0 2px; } .bar i { display: block; height: 100%; width: 0; background: var(--s1); border-radius: 0 4px 4px 0; transition: width .2s; }
 .heading { font-size: 26px; font-weight: 600; text-align: center; margin: 0; }
@@ -58,9 +63,10 @@ td, th { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--grid); } td:last
 </head>
 <body>
 <main>
-  <header class="row between wide"><h1>Planchette</h1><a href="/">Back to SilentVane</a></header>
+  <header class="row between wide"><h1><a href="/">SilentVane</a> / Planchette</h1><span class="note" id="offNote" role="status" style="margin:0"></span>
+    <div class="corner"><a class="icon" href="/#system" aria-label="System" title="System"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.2"/><circle cx="12" cy="12" r="2.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1"/></svg></a><button class="icon" id="off" aria-label="Shut down" title="Shut down" hidden><svg viewBox="0 0 24 24"><path d="M12 3v8.5M6.6 6.6a7.7 7.7 0 1 0 10.8 0"/></svg></button></div></header>
   <div class="card banner wide alert" id="hot" role="alert" hidden></div>
-  <div class="card banner wide" id="demo" hidden>Practice mode: the transmitter, position and antenna are simulated. “Move to a new spot” walks you to the next place.</div>
+  <div class="card banner wide" id="demo" hidden>Demo: simulated transmitter, position and antenna.</div>
 
   <section class="card wide">
     <form class="row" id="target">
@@ -73,17 +79,17 @@ td, th { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--grid); } td:last
       <button class="primary" id="go">DF</button>
     </form>
     <p class="note alert" id="error" role="alert" hidden></p>
-    <p class="note" id="onlyNote" hidden><span id="onlyText"></span> <button id="onlyOff" style="min-height:32px;padding:2px 10px">Use every node</button></p>
+    <p class="note" id="onlyNote" hidden><span id="onlyText"></span> <button id="onlyOff" style="min-height:32px;padding:2px 10px">All nodes</button></p>
   </section>
 
   <section class="card" id="lobCard" hidden>
-    <div class="row between"><h2 style="margin:0">Line of bearing</h2><button id="compass" aria-pressed="false" hidden>Phone compass off</button></div>
+    <div class="row between"><h2 style="margin:0">Line of bearing</h2><button id="compass" aria-pressed="false" hidden>Compass off</button></div>
     <div class="turnTo" id="turnTo">–</div>
     <p class="note" id="lobNote"></p>
     <svg id="lob" viewBox="0 0 400 400" role="img" aria-label="Line of bearing to the signal, with straight ahead at the top"></svg>
     <p class="note" id="turnNote"></p>
     <p class="note alert" id="calNote" hidden></p>
-    <label class="check"><input type="checkbox" id="atak"> Show in ATAK</label>
+    <label class="check"><input type="checkbox" id="atak"> ATAK feed</label>
     <p class="note" id="atakNote" hidden></p>
   </section>
 
@@ -91,19 +97,18 @@ td, th { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--grid); } td:last
     <div class="row between"><h2 style="margin:0">Strength</h2><button id="sound" aria-pressed="false">Sound off</button></div>
     <div class="strength"><strong id="strength">–</strong><span id="strengthNote">dB</span></div>
     <div class="bar" aria-hidden="true"><i id="bar"></i></div>
-    <p class="note" id="heard">Not following a signal yet.</p>
+    <p class="note" id="heard"></p>
     <div class="row between" style="margin-top:12px"><span>Gain <b id="gainText">50</b> dB</span><span class="row"><button id="less" aria-label="Lower gain">− 10</button><button id="more" aria-label="Raise gain">+ 10</button></span></div>
-    <p class="note alert" id="clip" hidden>Too strong: lower the gain, or add an attenuator.</p>
+    <p class="note alert" id="clip" hidden>Clipping: lower the gain.</p>
   </section>
 
   <section class="card" id="pointCard" hidden>
-    <h2>Point the antenna and measure</h2>
+    <h2>Manual DF</h2>
     <div class="heading" id="heading">0° N</div>
     <input type="range" id="dir" min="0" max="359" value="0" aria-label="Direction the antenna points, in degrees">
     <div class="turn"><button data-turn="-45">− 45°</button><button data-turn="-5">− 5°</button><button data-turn="5">+ 5°</button><button data-turn="45">+ 45°</button></div>
-    <button class="primary big" id="measure" disabled>Measure this direction</button>
+    <button class="primary big" id="measure" disabled>Measure</button>
     <p class="note" id="step"></p>
-    <p class="note">Turn the antenna until the signal is strongest. Automatic bearings need a KrakenSDR with its five antennas.</p>
   </section>
 
   <section class="card" id="spotCard" hidden>
@@ -114,17 +119,16 @@ td, th { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--grid); } td:last
   <section class="card">
     <h2>Map</h2>
     <svg id="map" viewBox="0 0 400 340" role="img" aria-label="Map of positions, bearings and the likely location"></svg>
-    <div class="scale" id="scale" hidden><span>weaker</span><i></i><span>stronger, where packets were heard</span></div>
+    <div class="scale" id="scale" hidden><span>weak</span><i></i><span>strong</span></div>
     <p id="location" style="margin:8px 0"></p>
     <p id="estimate" style="margin:8px 0"></p>
-    <div class="row"><label id="facingBox" hidden>You are facing, ° <input type="number" id="facing" min="0" max="359" step="1" value="0" style="width:90px"></label><button class="primary" id="save" disabled>Save bearing</button><button id="undo" disabled>Undo last</button><button id="spot">Move to a new spot</button></div>
+    <div class="row"><label id="facingBox" hidden>Facing, ° <input type="number" id="facing" min="0" max="359" step="1" value="0" style="width:90px"></label><button class="primary" id="save" disabled>Save bearing</button><button id="undo" disabled>Undo last</button><button id="spot">New spot</button></div>
     <p class="note" id="position"></p>
     <table id="bearings"></table>
-    <button id="phoneGps" style="margin-top:8px" hidden>Use this phone's GPS for this spot</button>
-    <details class="more"><summary>Position and compass settings</summary>
-      <form class="row" id="manual" style="margin-top:8px"><label>Latitude, longitude <input id="latlon" placeholder="40.12345, -75.12345" inputmode="text"></label><button>Use for this spot</button></form>
-      <div class="row" style="margin-top:8px"><label>Compass correction, ° east <input type="number" id="declination" step="0.5" min="-60" max="60" value="0"></label></div>
-      <p class="note">Your local magnetic declination, minus for west, or 0 if your compass shows true north.</p>
+    <button id="phoneGps" style="margin-top:8px" hidden>Use phone GPS</button>
+    <details class="more"><summary>Position and declination</summary>
+      <form class="row" id="manual" style="margin-top:8px"><label>Latitude, longitude <input id="latlon" placeholder="40.12345, -75.12345" inputmode="text"></label><button>Set</button></form>
+      <div class="row" style="margin-top:8px"><label>Declination, ° (west negative) <input type="number" id="declination" step="0.5" min="-60" max="60" value="0"></label></div>
     </details>
   </section>
 </main>
@@ -163,14 +167,22 @@ function beep(level) {                       // higher pitch means stronger
   o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .2);
 }
 
+let off = null;                                     // once told to shut down: when, and when it last answered
+const offText = () => Date.now() - off.at > 20000 && Date.now() - off.seen > 8000 ? "Off" : "Shutting down…";
 async function poll() {
-  let s; try { s = await api(`/api/df?heading=${state && state.array ? facing() : trueDir()}`); } catch { fail("Can't reach the Pi."); return; }
-  if ($("error").textContent === "Can't reach the Pi.") fail();
+  let s; try { s = await api(`/api/df?heading=${state && state.array ? facing() : trueDir()}`); } catch { if (!off) fail("Offline"); else $("offNote").textContent = offText(); return; }
+  if (off) {
+    const now = Date.now(), back = now - off.seen > 15000, over = back || now - off.at > 40000;     // back: its next start
+    off.seen = now; $("offNote").textContent = !over ? offText() : back ? "" : "Shutdown failed";
+    if (over) off = null;
+    $("off").disabled = !!off;
+  }
+  if ($("error").textContent === "Offline") fail();
   state = s;
   if (window.LoraApp && LoraApp.background) LoraApp.background(s.atak, localStorage.getItem("compass") === "1");     // for ATAK in front
   $("demo").hidden = !s.demo;
   $("hot").hidden = !(s.temp_c >= 80);
-  $("hot").textContent = `The Pi is at ${Math.round(s.temp_c)} °C and will slow down to cool off, which can cost packets and bearings. Give it more air or let it cool.`;
+  $("hot").textContent = `${Math.round(s.temp_c)} °C: throttling, packets may drop.`;
   const box = $("startGain");
   if (box.max != s.gain_max) { box.max = s.gain_max; if (+box.value > s.gain_max) box.value = Math.min(40, s.gain_max); }
   if (s.live) box.value = s.live.gain;
@@ -178,37 +190,37 @@ async function poll() {
   for (const id of ["pick", "freq", "bw", "sf", "startGain"]) $(id).parentElement.hidden = s.running;
   $("following").hidden = !s.running;
   if (s.running) $("following").textContent = `${s.target.freq} MHz, ${s.target.bw} kHz${s.target.sf ? `, SF${s.target.sf}` : ""}`;
-  $("onlyNote").hidden = !s.only; $("onlyText").textContent = `Using only packets from ${s.only}.`;
+  $("onlyNote").hidden = !s.only; $("onlyText").textContent = `Only ${s.only}`;
   const fresh = s.running && s.live && s.now - s.live.t < 5, lora = s.target && s.target.sf;
   const p = s.packets[s.packets.length - 1], value = !fresh ? null : lora ? (p ? p.strength : null) : s.live.peak;
   $("strength").textContent = value == null ? "–" : value.toFixed(0);
-  $("strengthNote").textContent = value == null ? "" : lora ? `dB, ${p.snr.toFixed(0)} dB above noise` : "dB, loudest in the last half second";
+  $("strengthNote").textContent = value == null ? "" : lora ? `dB, ${p.snr.toFixed(0)} dB SNR` : "dB peak";
   if (value != null) { low = Math.min(low, value); high = Math.max(high, value); }
   const part = value == null ? 0 : (value - low) / (high - low || 1);
   $("bar").style.width = part * 100 + "%";
-  $("heard").textContent = !s.running ? (s.busy ? "The radio is busy listening on the main page. Press DF to stop that and start here." : s.target && s.log.length ? "Stopped. " + s.log[s.log.length - 1] : "Not following a signal yet.")
-    : !fresh ? (s.array ? "Starting the radio and calibrating…" : "Starting the radio…") : lora ? (p ? `Last packet ${Math.max(0, s.now - p.t).toFixed(0)} s ago, ${s.packets.length} so far` : "Listening. No packets yet.") : "Receiving.";
+  $("heard").textContent = !s.running ? (s.busy ? "Radio in use. DF takes it over." : s.target && s.log.length ? "Stopped. " + s.log[s.log.length - 1] : "Idle")
+    : !fresh ? (s.array ? "Calibrating…" : "Starting…") : lora ? (p ? `Last packet ${Math.max(0, s.now - p.t).toFixed(0)} s ago, ${s.packets.length} so far` : "No packets yet") : "Receiving";
   if (fresh && (lora ? p && p.t > lastPacket : true)) { if (lora) { if (lastPacket) beep(part); lastPacket = p.t; } else beep(part); }
   $("gainText").textContent = s.live ? s.live.gain : s.target ? s.target.gain : $("startGain").value;
   $("less").disabled = $("more").disabled = !fresh; $("clip").hidden = !(fresh && (s.live.clipped || (p && p.clipped && s.now - p.t < 5)));
   const arr = s.array, c = s.calibration;
   document.body.classList.toggle("array", !!arr);
   $("lobCard").hidden = !arr; $("pointCard").hidden = $("spotCard").hidden = !!arr;
-  $("measure").disabled = !fresh; $("measure").textContent = s.armed ? "Waiting… hold still (press to cancel)" : "Measure this direction";
-  $("step").textContent = s.message || (s.armed ? (lora ? "The next packet will be used for this direction." : "Measuring for about 2 seconds.") : "Set this to your compass reading, hold the antenna still, then press the button.");
+  $("measure").disabled = !fresh; $("measure").textContent = s.armed ? "Cancel" : "Measure";
+  $("step").textContent = s.message || (s.armed ? (lora ? "Waiting for a packet, hold still" : "Measuring, hold still") : "");
   $("calNote").hidden = !(arr && fresh && c && c.alike < 0.9);
-  if (c) $("calNote").textContent = `The antenna channels match poorly (${c.alike}), so bearings may be off. Check all five cables.`;
+  if (c) $("calNote").textContent = `Poor channel match (${c.alike}): check the antenna cables.`;
   $("facingBox").hidden = !arr || s.heading != null;
   if (s.facing != null && document.activeElement !== $("facing")) $("facing").value = Math.round(wrap(s.facing - declination())) % 360;
   $("atak").checked = s.atak;
-  const atakSays = !s.atak ? "" : !s.position ? "The line needs to know where you are: use this phone's GPS, below." : !s.lob ? "The line appears with the first bearing."
-    : s.lob.heading == null ? `No compass was on for this bearing, so the line in ATAK is yellow and assumes you face ${three(facing())} true. ${window.LoraApp && LoraApp.heading ? "Switch on the phone compass" : "Set which way you face below"} to make it right.` : "";
+  const atakSays = !s.atak ? "" : !s.position ? "ATAK: no position" : !s.lob ? "ATAK: waiting for a bearing"
+    : s.lob.heading == null ? `ATAK: no compass, line assumes ${three(facing())} true` : "";
   $("atakNote").textContent = atakSays; $("atakNote").hidden = !atakSays;
   $("save").disabled = !("bearing" in s.estimate);
   $("undo").textContent = arr ? "Clear bearings" : "Undo last"; $("undo").disabled = arr ? !s.doa.length : !s.samples.length;
   const e = s.estimate;
-  $("estimate").replaceChildren(...("bearing" in e ? [arr ? "Ready to save: " : "The signal is towards ", el("b", {}, `${Math.round(wrap(e.bearing - declination()))}° ${point(e.bearing - declination())}`), ` on your compass, give or take ${Math.round(e.spread)}°.`]
-    : [arr ? e.reason : s.samples.length ? e.reason : "Measure at least four directions, all the way round. Eight is better."]));
+  $("estimate").replaceChildren(...("bearing" in e ? ["Bearing ", el("b", {}, `${Math.round(wrap(e.bearing - declination()))}° ${point(e.bearing - declination())}`), ` ± ${Math.round(e.spread)}°`]
+    : [arr ? e.reason : s.samples.length ? e.reason : "Needs 4 or more directions"]));
   const g = s.gps, pos = s.position;
   $("position").replaceChildren(el("i", { className: "dot " + (pos ? "good" : "warn") }), pos ? `${pos[0].toFixed(5)}, ${pos[1].toFixed(5)}${s.manual ? " (typed in)" : g && g.satellites ? `, ${g.satellites} satellites` : ""}` : `${g ? g.status[0].toUpperCase() + g.status.slice(1) : "No GPS"}. Bearings without a position can't go on the map.`,
     ...(g && g.clock_off_s ? [el("br"), `The Pi's clock is off by about ${Math.abs(g.clock_off_s)} s.`] : []));
@@ -246,16 +258,16 @@ function lob() {
     $("lobNote").textContent = `LOB ${three(d)} relative${H != null ? `, ${three(wrap(d + H))} true (${point(d + H)})` : ""}, heard ${ago(age)}`;
   } else {
     $("turnTo").textContent = "–";
-    $("lobNote").textContent = !s.running ? "Press DF to start." : s.target.sf ? "Waiting for a packet. Each one gives a bearing." : "Waiting for the signal.";
+    $("lobNote").textContent = !s.running ? "Idle" : s.target.sf ? "Waiting for a packet" : "Waiting for signal";
   }
   kids.push(svg("circle", { cx: c, cy: c, r: 7, fill: "var(--ink)" }));
   o.replaceChildren(...kids);
-  $("turnNote").textContent = H != null ? "Follows you as you turn." + (phone != null ? " Fix this phone so it turns with the plate: flat with its top edge forward, or upright with its back forward. Keep it away from magnets." : "") : "No compass, so the line moves when the next packet is heard, not as you turn.";
+  $("turnNote").textContent = H != null ? phone != null ? "Mount the phone on the array: flat, top edge forward, or upright, back forward." : "" : "No compass: updates per packet";
 }
 // In the Android app, the phone's compass can turn the line, when the phone turns with the array.
 if (window.LoraApp && LoraApp.heading) {
   const button = $("compass"); let on = false, sent = 0;
-  const set = v => { on = v; phone = null; button.setAttribute("aria-pressed", v); button.textContent = v ? "Phone compass on" : "Phone compass off"; try { localStorage.setItem("compass", v ? 1 : 0); } catch {} };
+  const set = v => { on = v; phone = null; button.setAttribute("aria-pressed", v); button.textContent = v ? "Compass on" : "Compass off"; try { localStorage.setItem("compass", v ? 1 : 0); } catch {} };
   button.hidden = false; button.onclick = () => { set(!on); };
   try { set(localStorage.getItem("compass") === "1"); } catch {}
   setInterval(() => {
@@ -270,14 +282,20 @@ if (window.LoraApp && LoraApp.heading) {
 $("onlyOff").onclick = act("/api/df/only", () => ({ node: null }));
 const faced = async () => { try { await api("/api/df/facing", { heading: facing() }); } catch (e) { fail(e.message); } poll(); map(); };
 $("facing").onchange = faced;
+api("/api/status").then(s => { $("off").hidden = !s.can_shut_down; }, () => {});
+$("off").onclick = async () => {
+  if (!confirm("Shut down?")) return;
+  try { await api("/api/shutdown", {}); off = { at: Date.now(), seen: Date.now() }; } catch { $("offNote").textContent = "Shutdown failed"; }
+  poll();
+};
 $("atak").onchange = async e => { try { await api("/api/atak", { on: e.target.checked }); } catch (err) { fail(err.message); } poll(); };
 // In the Android app, the phone's own GPS can place this spot.
 if (window.LoraApp && LoraApp.position) {
   $("phoneGps").hidden = false;
   $("phoneGps").onclick = () => {
     let p; try { p = JSON.parse(LoraApp.position()); } catch { p = null; }
-    if (!p || p.lat == null) return fail("The phone has no GPS fix yet. Check location is on, and try again outdoors.");
-    if (state.samples.length && !confirm("This starts a new spot and clears the directions measured here. Continue?")) return;
+    if (!p || p.lat == null) return fail("No GPS fix");
+    if (state.samples.length && !confirm("New spot? Clears the directions measured here.")) return;
     act("/api/df/spot", { position: [p.lat, p.lon] }, map)();
   };
 }
@@ -302,7 +320,7 @@ async function map() {
   const o = $("map"), W = 400, H = 340, placed = m.bearings.filter(b => b.lat != null), L = m.location; o.replaceChildren();
   const all = [...m.heard, ...placed, ...(m.position ? [{ lat: m.position[0], lon: m.position[1] }] : []), ...("lat" in L ? [L] : [])];
   $("scale").hidden = !m.heard.length;
-  if (!all.length) o.append(svg("text", { x: W / 2, y: H / 2, "text-anchor": "middle" }, "Nothing to show without a position"));
+  if (!all.length) o.append(svg("text", { x: W / 2, y: H / 2, "text-anchor": "middle" }, "No position"));
   else {
     const lat0 = all[0].lat, lon0 = all[0].lon, kx = 111320 * Math.cos(rad(lat0)), xy = p => [(p.lon - lon0) * kx, (p.lat - lat0) * 111320];
     const q = all.map(xy), xs = q.map(p => p[0]), ys = q.map(p => p[1]), r = "lat" in L ? Math.min(L.radius_m, 5000) : 0;
@@ -322,7 +340,7 @@ async function map() {
     const raw = 90 / k, mag = 10 ** Math.floor(Math.log10(raw)), len = [5, 2, 1].map(f => f * mag).find(f => f <= raw);
     o.append(svg("path", { d: `M12 ${H - 12}v-6m0 6h${len * k}v-6`, fill: "none", stroke: "var(--ink2)", "stroke-width": 2 }), svg("text", { x: 12, y: H - 24 }, len >= 1000 ? len / 1000 + " km" : len + " m"), svg("text", { x: W - 16, y: 32, "text-anchor": "middle" }, "N"), svg("path", { d: `M${W - 16} 4l5 13h-10z`, fill: "var(--ink2)" }));
   }
-  $("location").replaceChildren(...("lat" in L ? ["Likely within ", el("b", {}, L.radius_m < 1000 ? `${Math.max(10, Math.round(L.radius_m / 10) * 10)} m` : `${(L.radius_m / 1000).toFixed(1)} km`), " of ", el("b", {}, `${L.lat.toFixed(5)}, ${L.lon.toFixed(5)}`), ". Check it with a bearing from another place."] : [L.reason]));
+  $("location").replaceChildren(...("lat" in L ? [el("b", {}, `${L.lat.toFixed(5)}, ${L.lon.toFixed(5)}`), " ± ", L.radius_m < 1000 ? `${Math.max(10, Math.round(L.radius_m / 10) * 10)} m` : `${(L.radius_m / 1000).toFixed(1)} km`] : [L.reason]));
   const rows = m.bearings.map((b, i) => el("tr", {}, el("td", {}, String(i + 1)), el("td", {}, `${Math.round(wrap(b.bearing - declination()))}° ± ${Math.round(b.spread)}°`), el("td", {}, new Date(b.t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + (b.lat == null ? ", no position" : "")), el("td", {}, el("button", { onclick: act("/api/df/delete", { what: "bearing", id: b.id }, map) }, "Delete"))));
   $("bearings").replaceChildren(...(rows.length ? [el("tr", {}, ...["", "Bearing (compass)", "Time", ""].map(h => el("th", {}, h))), ...rows] : []));
 }
@@ -351,7 +369,7 @@ $("measure").onclick = () => (state.armed ? act("/api/df/cancel") : act("/api/df
 $("save").onclick = act("/api/df/save", () => ({ heading: state.array ? facing() : trueDir() }), map);
 $("undo").onclick = () => act("/api/df/delete", state.array ? { what: "doa" } : { what: "sample", id: state.samples[state.samples.length - 1].id })();
 $("spot").onclick = act("/api/df/spot", {}, map);
-$("manual").onsubmit = e => { e.preventDefault(); const v = $("latlon").value.split(/[,\s]+/).filter(Boolean).map(Number); if (v.length !== 2 || v.some(isNaN)) return fail("Type the position as latitude, longitude, like 40.12345, -75.12345"); if (state.samples.length && !confirm("This starts a new spot and clears the directions measured here. Continue?")) return; act("/api/df/spot", { position: v }, map)(); };
+$("manual").onsubmit = e => { e.preventDefault(); const v = $("latlon").value.split(/[,\s]+/).filter(Boolean).map(Number); if (v.length !== 2 || v.some(isNaN)) return fail("Type the position as latitude, longitude, like 40.12345, -75.12345"); if (state.samples.length && !confirm("New spot? Clears the directions measured here.")) return; act("/api/df/spot", { position: v }, map)(); };
 
 async function channels() {
   if (document.activeElement === $("pick")) return;   // don't rebuild the list while it is being used
