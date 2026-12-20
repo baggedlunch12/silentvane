@@ -186,6 +186,23 @@ class Web(unittest.TestCase):
             c.collect()
             self.assertEqual(c.wanted, job)                     # remembered for the next power-up
 
+    def test_shut_down(self):
+        asked = Path(self.tmp.name) / "run" / "off"
+        with mock.patch("web.OFF", asked):
+            self.assertFalse(self.call("/api/status")[1]["can_shut_down"])      # not in field mode
+            status, answer = self.call("/api/shutdown", {})
+            self.assertEqual(status, 400)
+            self.assertIn("field mode", answer["error"])
+            asked.parent.mkdir()
+            self.assertTrue(self.call("/api/status")[1]["can_shut_down"])
+            self.assertEqual(self.call("/api/shutdown", {}, Origin="http://elsewhere.example")[0], 403)
+            self.assertEqual(self.call("/api/shutdown")[0], 404)                # opening a link is not enough
+            self.assertFalse(asked.exists())
+            self.server.atak.on = True
+            self.assertEqual(self.call("/api/shutdown", {})[0], 200)
+            self.assertTrue(asked.exists())
+            self.assertFalse(self.call("/api/status")[1]["atak"])               # so the phone stops sending too
+
     def test_clock(self):
         s, t = self.server, "2026-03-01T12:00:00.500000+00:00"
         self.add_burst()

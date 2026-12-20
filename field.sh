@@ -9,8 +9,8 @@
 #
 # With it on, the computer starts SilentVane and collecting when it gets power. Where none of its
 # known Wi-Fi networks is in reach, it makes its own, called SilentVane. Join that with a phone and
-# open http://10.42.0.1:9393 or the app. The phone also sets the clock. With no phone on it for ten
-# minutes, it looks for a known network again for half a minute.
+# open http://10.42.0.1:9393 or the app. The phone also sets the clock, and can shut the computer
+# down. With no phone on it for ten minutes, it looks for a known network again for half a minute.
 #
 # Needs NetworkManager and systemd: Raspberry Pi OS has both.
 set -euo pipefail
@@ -19,18 +19,37 @@ export LC_ALL=C         # letter ranges and nmcli's answers depend on the langua
 NAME=silentvane-field                   # its NetworkManager connection and its service
 SSID=SilentVane
 PAGE=http://10.42.0.1:9393
+ASK=/run/silentvane                     # here the page, which is not root, asks to shut down
 
 say() { printf '\n== %s\n' "$*"; }
 die() { printf '%s\n' "$*" >&2; exit 1; }
 wifi() { nmcli -t -f DEVICE,TYPE,STATE device 2>/dev/null | grep -v ':unmanaged$' | sed -n 's/:wifi:.*$//p' | head -n 1; }
 current() { nmcli -g GENERAL.CONNECTION device show "$1" 2>/dev/null || true; }
 
-# The service, as root: own Wi-Fi when no known network is in reach.
+# Five seconds, unless the page asks to shut down.
+rest() {
+    local i
+    for i in 1 2 3 4 5; do
+        if [[ -e $ASK/off ]]; then
+            echo "shutting down, as asked on the page"
+            rm -f "$ASK/off" || true
+            systemctl poweroff || true
+        fi
+        sleep 1
+    done
+}
+
+# The service, as root: own Wi-Fi when no known network is in reach, and shutting down.
 keep() {
-    local dev lost=0 alone=0 now phones
+    local dev lost=0 alone=0 now phones user
+    user=$(systemctl show -P User silentvane.service || true)
+    if [[ -n $user ]]; then
+        rm -rf "$ASK"                   # with any request from before
+        install -d -m 755 -o "$user" "$ASK"
+    fi
     while :; do
         dev=$(wifi)
-        if [[ -z $dev ]]; then sleep 5; continue; fi
+        if [[ -z $dev ]]; then rest; continue; fi
         now=$(current "$dev")
         if [[ -e /run/silentvane-field-now ]]; then
             lost=0 alone=0
@@ -53,7 +72,7 @@ keep() {
                 lost=0 alone=0
             fi
         fi
-        sleep 5
+        rest
     done
 }
 
@@ -161,6 +180,7 @@ off() {
     systemctl disable -q --now silentvane-field.service silentvane.service 2> /dev/null || true
     nmcli connection delete "$NAME" > /dev/null 2>&1 || true
     rm -f /run/silentvane-field-now
+    rm -rf "$ASK"
     rm -f /etc/systemd/system/silentvane.service
     rm -f /etc/systemd/system/silentvane-field.service
     rm -f /usr/local/lib/silentvane/field.sh

@@ -182,7 +182,10 @@ joins can use the page, which has no password of its own. From then on:
 Try it at home with `silentvane field now`, and go back with `silentvane field home` or by restarting the
 Pi. `silentvane field off` undoes it all. The Pi's Wi-Fi can be seen by anyone near, unlike the radio, which
 only listens. Without internet, links to OpenStreetMap do not open; Planchette's own map needs none.
-Shut the Pi down with its power button before cutting the power, to protect the card.
+
+Before cutting the power, press **Shut down the Pi** on the Overview tab (it is there only in field mode) or the Pi's
+own power button, and wait 15 seconds: this protects the card. The KrakenSDR has its own power cable and runs until
+you unplug it. The Pi starts again when you plug it back in.
 
 ## ATAK
 
@@ -297,8 +300,9 @@ matched to packets by time.
 ![The ruck panels, wired](hardware/ruck_panel_wired.png)
 
 `hardware/ruck_panel.scad` (and its STL files) is a pair of 3D-printable panels for the MOLLE webbing
-inside a ruck: one for a Pi 5 in an Argon NEO 5 case, one for the KrakenSDR. The plates have been printed
-and hold both cases well, as below. The guards, the short cables and the cooling have not been tried yet.
+inside a ruck: one for a Pi 5 in an Argon NEO 5 case, one for the KrakenSDR. All four
+parts have been printed and fit; below are the plates with both cases. They have been used in a ruck away from home.
+The short data cable and the cooling in a closed ruck have not been checked yet.
 
 ![The printed plates, with a Pi 5 and a KrakenSDR strapped in](hardware/ruck_panel_printed.jpg)
 
@@ -320,8 +324,8 @@ and hold both cases well, as below. The guards, the short cables and the cooling
   Noctua NF-A4x10 5V PWM, held by four M3 × 20 mm bolts and lock nuts. Mount it on the inside of the
   guard's top wall, blowing out.
 - The power bank goes at the bottom of the ruck or in a side pouch. It must give 5 V at 3 A on two
-  USB-C ports at once; keep its cables short and thick, so the voltage holds up. Expect about 18–20 W, so 3.5–4
-  hours from 24,000 mAh (an estimate, not measured).
+  USB-C ports at once; keep its cables short and thick, so the voltage holds up. In a first run,
+  about two hours of collecting took a 24,000 mAh bank from full to about 80 %, so expect very roughly 8 to 10 hours.
 
 ## Files
 

@@ -119,6 +119,7 @@ a.link { color: var(--s1); }
   </nav>
   <div class="card banner" id="hot" role="alert" style="border-left-color:var(--bad)" hidden></div>
   <div class="card banner" id="clockOff" role="alert" style="border-left-color:var(--bad)" hidden></div>
+  <div class="card banner" id="offNote" role="alert" hidden></div>
   <div class="card banner" id="demo" hidden>These are simulated signals, not real ones. Run <code>./web.py</code> without <code>--demo</code> to use the radio.</div>
 
   <section class="card" aria-label="Controls" data-tab="overview">
@@ -135,6 +136,7 @@ a.link { color: var(--s1); }
     <p class="note" id="message" role="alert"></p>
     <label class="c" style="margin-top:12px"><input type="checkbox" id="atak"> Show in ATAK</label>
     <p class="note" id="atakNote" hidden>Nodes that report a position, and bearings from Planchette, appear on the map of every ATAK on this network, without a plugin.</p>
+    <p id="offBox" style="margin:12px 0 0" hidden><button type="button" id="off">Shut down the Pi</button></p>
     <details style="margin-top:12px"><summary>Activity log</summary><pre id="log">Nothing yet.</pre></details>
   </section>
 
@@ -214,6 +216,7 @@ const mapLink = pos => el("a", { className: "link", href: `https://www.openstree
 const READ = ["text", "position", "node info", "advert", "channel message", "waypoint", "map report", "traceroute", "neighbour info", "direct message"];
 const ago = t => { const s = Math.max(0, (Date.now() - new Date(t)) / 1000); return s < 90 ? `${Math.round(s)} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : s < 129600 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86400)} days ago`; };
 let status = null, data = null, shown = null, groupChosen = false, nodeList = [], clockSent = false;
+let off = null;                                     // once told to shut down: when, and when it last answered
 const TABS = ["overview", "messages", "nodes", "packets", "other"];
 function showTab() {
   const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "overview";
@@ -240,7 +243,14 @@ function fill(select, options, keep = select.value) {
 async function loadStatus() {
   let s;
   try { s = await api("/api/status"); }
-  catch { $("status").replaceChildren(el("span", {}, el("i", { className: "dot bad" }), "Can't reach the Pi")); return; }
+  catch { $("status").replaceChildren(el("span", {}, el("i", { className: "dot " + (off ? "" : "bad") }), off ? "Shut down" : "Can't reach the Pi")); return; }
+  if (off) {
+    const now = Date.now(), back = now - off.seen > 15000;      // silent for that long, it was off: this is its next start
+    if (back) $("offNote").hidden = true;
+    else if (now - off.at > 40000) $("offNote").textContent = "The Pi is still on: it did not shut down. Try again, or use its power button.";
+    off.seen = now;
+    if (back || now - off.at > 40000) off = null;
+  }
   if (!status) {
     fill($("range"), [...Object.entries(s.ranges).map(([k, r]) => [k, `${r[0]}–${r[1]} MHz`]), ["custom", "Other…"]], "915");
     $("range").value = "915";
@@ -260,6 +270,7 @@ async function loadStatus() {
     });
   }
   $("atak").checked = s.atak; $("atakNote").hidden = !s.atak;
+  $("offBox").hidden = !s.can_shut_down; $("off").disabled = !!off;
   // In the Android app: keep lending the phone's GPS and compass while ATAK is in front.
   if (window.LoraApp && LoraApp.background) LoraApp.background(s.atak, localStorage.getItem("compass") === "1");
   $("contentsOff").textContent = s.contents === false ? "Reading contents is turned off in data/keys.json: only headers are shown." : "";
@@ -544,6 +555,15 @@ $("controls").onsubmit = async e => {
     }
   } catch (err) { $("message").textContent = err.message; }
   $("go").disabled = false; loadStatus();
+};
+$("off").onclick = async () => {
+  if (!confirm("Shut down the Pi? To start it again, unplug it and plug it back in.")) return;
+  try { await api("/api/shutdown", {}); } catch (err) { $("message").textContent = err.message; return; }
+  off = { at: Date.now(), seen: Date.now() };
+  $("off").disabled = true;
+  $("offNote").textContent = `The Pi is shutting down. Wait 15 seconds, then unplug it${status.radio_name === "KrakenSDR" ? " and the KrakenSDR, which otherwise keeps running" : ""}. It starts again when you plug it in.`;
+  $("offNote").hidden = false;
+  scrollTo(0, 0);
 };
 $("atak").onchange = async e => {
   try { await api("/api/atak", { on: e.target.checked }); } catch (err) { $("message").textContent = err.message; }

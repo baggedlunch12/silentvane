@@ -14,6 +14,7 @@ import base64
 import ctypes
 import ipaddress
 import json
+import os
 import shutil
 import signal
 import socket
@@ -41,6 +42,7 @@ from survey import RANGES, parse_range
 
 HERE = Path(__file__).resolve().parent
 DEFAULT = {"mode": "monitor", "band": "meshtastic"}      # what --collect does the first time
+OFF = Path("/run/silentvane/off")         # in field mode, field.sh shuts the computer down when this appears
 LABELS = ("fsk", "ook", "wifi/bluetooth", "cellular", "carrier", "other", "noise", "lora")
 
 
@@ -241,6 +243,10 @@ def set_clock(now):
         raise ValueError("the clock can only be set in field mode: silentvane field on") from None
 
 
+def can_shut_down():
+    return os.access(OFF.parent, os.W_OK)
+
+
 def clock_base():
     """When this computer started, by its clock: it only changes when the clock is set."""
     return time.time() - time.clock_gettime(getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC))
@@ -426,7 +432,7 @@ class Handler(BaseHTTPRequestHandler):
                     "running": running, "mode": c.mode if running else None, "since": c.since if running else None,
                     "log": list(c.log)[-60:], "radio": radio_present(app.collector.radio),
                     "radio_name": RADIO_NAMES[app.collector.radio], "gain_max": limits(app.collector.radio)[2],
-                    "demo": app.demo, "now": time.time() * 1000, "clock_ok": app.clock_ok(), "atak": app.atak.on, "temp_c": temperature(), "contents": protocols.Keys(app.collector.data / "keys.json").contents,
+                    "demo": app.demo, "now": time.time() * 1000, "clock_ok": app.clock_ok(), "can_shut_down": can_shut_down(), "atak": app.atak.on, "temp_c": temperature(), "contents": protocols.Keys(app.collector.data / "keys.json").contents,
                     "free_gb": shutil.disk_usage(app.data.root).free / 1e9, "labels": LABELS,
                     "bands": {k: v["freq"] for k, v in BANDS.items()}, "ranges": RANGES})
             if url.path == "/api/spectrum":
@@ -469,6 +475,8 @@ class Handler(BaseHTTPRequestHandler):
                     app.collector.wanted = req if app.collect and req["mode"] != "df" else None
             elif self.path == "/api/clock":
                 app.take_clock(number(req, "now", 1767225600000, 4102444800000) / 1000)        # 2026 to 2100
+            elif self.path == "/api/shutdown":
+                app.shut_down()
             elif self.path == "/api/stop":
                 app.collector.wanted = None
                 app.world.stop() if app.world else app.collector.stop()
@@ -588,6 +596,13 @@ class Server(ThreadingHTTPServer):
         if not self.clock_ok():
             set_clock(now)
             self.clock_taken = True
+
+    def shut_down(self):
+        """Turn the computer off. Stopping what runs here is part of that."""
+        if not can_shut_down():
+            raise ValueError("this computer can only be shut down from here in field mode: silentvane field on")
+        OFF.touch()
+        self.atak.close()                       # while the network is still there
 
     def following(self):
         if self.world:

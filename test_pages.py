@@ -41,6 +41,32 @@ class Pages(unittest.TestCase):
         self.assertEqual((none, sent, quiet, hidden), (0, ["/api/clock"] * 2, True, False))
         self.assertIn("off by about 15 min", text)
 
+    def test_shut_down(self):
+        page = (HERE / "web.html").read_text()
+        click = re.search(r'\$\("off"\)\.onclick = .*?\n};\n', page, re.S).group()
+        look = re.search(r"  catch \{ \$\(\"status\"\).*?\n  if \(off\) \{.*?\n  }\n", page, re.S).group()
+        js = """const ids = {}, $ = i => ids[i] ??= { hidden: true, textContent: "", replaceChildren(e) { this.textContent = e; } };
+            const el = (t, p, ...k) => k.at(-1), scrollTo = () => {}, status = { radio_name: "KrakenSDR" };
+            let off = null, yes = false, up = true, sent = [], now = 1e12; Date.now = () => now;
+            const confirm = () => yes, api = async (p, b) => { if (!up) throw "gone"; if (b) sent.push(p); return {}; };
+            async function look() { let s; try { s = await api("/api/status"); }\n""" + look + "}\n" + click + """
+            const at = async s => { now += s * 1000; await look(); return [$("offNote").hidden, $("offNote").textContent]; };
+            (async () => {
+              await $("off").onclick(); const refused = sent.length; yes = true;
+              await $("off").onclick(); const said = await at(3);
+              up = false; await at(9); const gone = $("status").textContent; await at(60);
+              up = true; const next = await at(30), forgot = off;
+              await $("off").onclick(); let stuck; for (let i = 0; i < 15; i++) stuck = await at(3);
+              console.log(JSON.stringify({ refused, sent, said, gone, next: next[0], forgot, stuck }));
+            })();"""
+        got = subprocess.run(["node", "-e", js], capture_output=True, text=True)
+        out = json.loads(got.stdout or got.stderr)
+        self.assertEqual((out["refused"], out["sent"]), (0, ["/api/shutdown"] * 2))
+        self.assertEqual(out["said"][0], False)
+        self.assertIn("Wait 15 seconds, then unplug it and the KrakenSDR", out["said"][1])
+        self.assertEqual((out["gone"], out["next"], out["forgot"]), ("Shut down", True, None))      # on again later
+        self.assertIn("still on", out["stuck"][1])
+
     def test_keeps_feeding_atak(self):
         """Both pages tell the app whether to go on while ATAK is in front, and with the compass or not."""
         for page in ("web.html", "df.html"):
