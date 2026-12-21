@@ -272,6 +272,8 @@ Save a bearing, then save another from a different place to get a location on th
   a 10 cm radius suits 900 MHz. All five cables must be the same length, within a centimetre.
 - **Base**: `hardware/kraken_base.scad` holds the five at a 10 cm radius on a camera tripod, under one
   continuous metal sheet that is their ground plane. One piece (240 mm), or front, back and two splices.
+  The tripod screws into a 1/4"-20 hex nut (7/16" wide), slid into the hub from the side, a corner first.
+  In files from before 2026-12-21 the nut stops 1.5 mm short of the screw: file 1 mm off its three leading corners.
   - `kraken_base_*.stl`: the whips on their magnetic bases, on adhesive steel sheet.
   - `kraken_base_sma_*.stl`: no magnetic bases. Five SMA female–female bulkheads go up through 6.6 mm holes,
     thread at least 9 mm above the flange. Their nuts clamp the sheet on top, which bonds the cable shields to it.

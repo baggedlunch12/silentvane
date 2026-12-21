@@ -29,8 +29,8 @@ rib_h    = 8;      // stiffening ribs under the plate
 rib_w    = 3;
 hub_d    = 44;     // tripod hub
 hub_h    = 14;     // below the plate
-nut_af   = 11.4;   // 1/4"-20 hex nut is 7/16" (11.1 mm) across flats, plus clearance
-nut_t    = 6.0;    // its thickness, 5.6 mm, plus clearance
+nut_af   = 11.6;   // 1/4"-20 hex nut is 7/16" (11.1 mm) across flats, plus clearance
+nut_t    = 6.4;    // its thickness, 5.6 mm, plus clearance and some sag in the bridge over it
 screw_d  = 6.9;    // 1/4" screw clearance
 floor_t  = 1.6;    // plastic under the nut: the tripod screw must reach through it
 cut_y    = -25;    // where the split runs: clear of every antenna
@@ -92,7 +92,8 @@ module hub_holes() {
     // screw from below, nut slid in from the side (towards -x, between ANT3 and ANT4's ribs)
     translate([0, 0, -hub_h - 1]) cylinder(d = screw_d, h = hub_h + 1 - 1);
     translate([0, 0, -hub_h + floor_t]) {
-        rotate(30) cylinder(d = nut_af / cos(30), h = nut_t, $fn = 6);
+        // two flats along the slot, a corner first: any other way the nut stops short of the screw
+        cylinder(d = nut_af / cos(30), h = nut_t, $fn = 6);
         translate([-hub_d, -nut_af / 2, 0]) cube([hub_d, nut_af, nut_t]);
     }
 }
