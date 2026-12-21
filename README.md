@@ -273,10 +273,12 @@ Save a bearing, then save another from a different place to get a location on th
 - **Base**: `hardware/kraken_base.scad` holds the five at a 10 cm radius on a camera tripod, under one
   continuous metal sheet that is their ground plane. One piece (240 mm), or front, back and two splices.
   - `kraken_base_*.stl`: the whips on their magnetic bases, on adhesive steel sheet.
-  - `kraken_base_sma_*.stl`: no magnetic bases. Five SMA bulkheads go up through 6.6 mm holes, with the same sockets
-    as the magnetic base has (female on both ends), thread at least 9 mm above the flange. Their nuts clamp the
-    sheet on top, which bonds the cable shields to it. The whips screw on top and the matched cables underneath.
-    Not printed yet.
+  - `kraken_base_sma_*.stl`: no magnetic bases. Five SMA female–female bulkheads go up through 6.6 mm holes,
+    thread at least 9 mm above the flange. Their nuts clamp the sheet on top, which bonds the cable shields to it.
+    The KrakenSDR whips screw straight on top, collapsed for 900 MHz, and the matched cables underneath.
+    Printed and fits; below with three whips on, before its metal sheet.
+
+    ![The SMA base, printed, with three whips](hardware/kraken_base_sma_printed.jpg)
 - **Turning**: every packet measures the direction again, so the line is right when it is heard. For
   it to follow you between packets, something must sense the turn: in the Android app, switch on
   **Compass** and fix the phone so it turns with the plate (flat with its top edge forward, or
